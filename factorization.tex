@@ -1,0 +1,1410 @@
+\documentclass[11pt]{amsart}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[foot]{amsaddr}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,decorations.pathreplacing,patterns}
+\usepackage[colorlinks=true,linkcolor=blue!60!black,citecolor=blue]{hyperref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\sign}{sign}
+\DeclareMathOperator{\rank}{rank}
+\DeclareMathOperator{\chol}{chol}
+\DeclareMathOperator{\op}{op}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Sym}{\mathbb{S}}
+\newcommand{\Lplus}{\mathcal{L}_+}
+\newcommand{\Mman}{\mathcal{M}}
+\newcommand{\one}{\mathbf{1}}
+\newcommand{\abs}[1]{\lvert #1 \rvert}
+\newcommand{\norm}[1]{\lVert #1 \rVert}
+\newcommand{\inner}[2]{\langle #1, #2 \rangle}
+\newcommand{\had}{\bullet}
+\newcommand{\Mcount}[1][n]{M_{\mathsf{count}}^{(#1)}}
+\newcommand{\Hcount}[1][n]{H_{\mathsf{count}}^{(#1)}}
+\newcommand{\gammaF}{\gamma_{\mathrm{F}}}
+\newcommand{\gammacausal}{\gamma_2^{\mathrm{causal}}}
+\newcommand{\gammapersym}{\gamma_2^{\mathrm{causal,persym}}}
+
+\newcommand{\commentout}[1]{}
+
+\newcommand{\mh}[1]{{\color{blue} (MH:#1)}}
+\newcommand{\sarvagya}[1]{{\color{red} (SU:#1)}}
+\newcommand{\nikita}[1]{{\color{green} (NK:#1)}}
+\newcommand{\jalaj}[1]{{\color{orange} (JU:#1)}}
+
+\title{\textbf{Tight Bound on Differentially Private Continual Counting}}
+
+\author{Monika Henzinger}
+\address{Institute of Science and Technology, Austria}
+\email{monika.henzinger@ist.ac.at}
+
+\author{Nikita Kalinin} 
+\address{Institute of Science and Technology, Austria}
+\email{nikita.kalinin@ist.ac.at}
+
+\author{Jalaj Upadhyay}
+\address{Rutgers University, USA}
+\email{jalaj.upadhyay@rutgers.edu}
+
+\author{Sarvagya Upadhyay}
+\address{Fujitsu Research of America}
+\email{supadhyay@fujitsu.com}
+
+
+
+\date{}
+
+\begin{document}
+
+
+\begin{abstract}
+    The factorization norms, $\gamma_2$ and $\gammaF$, of prefix sum matrix, $\Mcount[n]$, play a pivotal role in {the analysis of} differentially private continual counting {algorithms} and {their} application in private training. In this paper, we settle the second-order constant in the asymptotic expansions of $\gamma_2$ and $\gammaF$ of  the prefix sum matrix $\Mcount[n]$. We show that both norms coincide, up to a $o(1)$ additive error{, namely}
+    $$\gammaF(\Mcount[n]) =  \frac{\log(n)}{\pi} + C^* + o(1) \quad \text{and} \quad \gamma_2(\Mcount[n]) = \frac{\log(n)}{\pi} + C^* + o(1),$$
+    where $C^*= \frac{\gamma + \log(16/\pi)}{\pi} \approx 0.7019$. 
+
+\end{abstract}
+
+%\begin{center}
+%    Work in progress
+%\end{center}
+
+\maketitle
+
+%\newpage
+
+%==============================================================================
+\section{Introduction}
+\label{sec:intro}
+%==============================================================================
+
+
+The factorization norms, $\gamma_2$ and $\gammaF$, play an important role in differential privacy~\cite{dwork2006calibrating}, where the maximum error and root-mean-square error of answering a set of linear queries depends on the factorization norm of the corresponding query matrix~\cite{edmonds2020power, li2015matrix}. Recently, it has gained renewed interest because of its application {in streaming settings, namely} continual counting~\cite{fichtenberger2023constant,henzinger2023almost,henzinger2024unifying,henzinger2025improved,henzinger2025normalized} and subsequently in private training~\cite{pillutla2025correlated}. 
+
+Given an $n\times n$ real matrix $M$, the goal is to assign a vector $u_i \in \R^k$ to each row $i \in [n]$ and a vector $v_j \in \R^k$ to each column $j \in [n]$ (for any ambient dimension $k \ge 1$) so that $M[i,j] = \inner{u_i}{v_j}~\text{for all } i, j \in [n].$ Stacking the row vectors $u_i^\top$ as the rows of a left factor $L \in \R^{n\times k}$ and the column vectors $v_j$ as the columns of a right factor $R \in \R^{k\times n}$, this is simply a matrix factorization $M = LR$. Measuring both in the worst case gives the \emph{$\gamma_2$-factorization norm}, while measuring row vectors on average (root-mean-square) gives the \emph{Frobenius factorization norm} $\gammaF$: 
+\[
+\gamma_2(M) :=  \inf_{M = LR} \|L\|_{2\to\infty}\,\|R\|_{1\to 2} 
+\quad \text{and} \quad  
+\gammaF(M) := \inf_{M = LR} \frac{1}{\sqrt{n}}\|L\|_F\,\|R\|_{1\to 2},  
+\]    
+where $\|A\|_{p \to q} = \max_{x} \frac{\|Ax\|_q}{\|x\|_p}.$ 
+Equivalently, since $\|R\|_{1\to 2}$ is the operator norm of $R : (\R^n, \ell_1) \to (\R^k, \ell_2)$ and $\|L\|_{2\to\infty}$ is the operator norm of $L : (\R^k, \ell_2) \to (\R^n, \ell_\infty)$, the quantity $\gamma_2(M)$ is the \emph{minimal Euclidean distortion required to factor the linear operator $M : \ell_1^n \to \ell_\infty^n$ through a Hilbert space} (see Figures~\ref{fig:congruence-vs-unitary} and~\ref{fig:geom-svd}). The focus of this paper is to study the factorization norms of the counting matrix, i.e., $\Mcount[n] \in \R^{n \times n}$ defined by 
+\[
+\Mcount[n][i,j] = \begin{cases}
+    1 & i \geq j \\
+    0 & \text{otherwise}
+\end{cases}.
+\]
+
+\commentout{
+To build some intuition for the subtle gap between naive factorizations, spectral bounds, Toeplitz factorizations, and true optima, consider the smallest nontrivial case of the $2\times 2$ counting matrix: % $\Mcount[2] = \begin{pmatrix} 1 & 0 \\ 1 & 1 \end{pmatrix}$. 
+\begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+    \item \emph{Trivial factorization ($L = \Mcount[2], R = I_2$):} Row norms of $L$ are $1, \sqrt{2}$; column norms of $R$ are $1, 1$; which gives $\gamma_2(\Mcount[2]) \leq \sqrt{2} \approx 1.4142$.
+
+    \item \emph{Unnormalized spectral factorization ($\Mcount[2] = L_0^{(2)} R_0^{(2)}$ with $R_0^{(2)} = ((\Mcount[2])^\top \Mcount[2])^{1/4}$):} The singular values of $\Mcount[2]$ are $\sigma_{1,2} = \frac{\sqrt{5}\pm 1}{2}$, so the nuclear norm lower bound (Lemma~\ref{lem:sandwich}) is $\frac{\|\Mcount[2]\|_*}{2} = \frac{\sqrt{5}}{2} \approx 1.1180$. However, the squared column norms of $R_0^{(2)}$ are $\frac{3}{\sqrt{5}}$ and $\frac{2}{\sqrt{5}}$, while the squared row norms of $L_0^{(2)}$ are $\frac{2}{\sqrt{5}}$ and $\frac{3}{\sqrt{5}}$, which gives $\gamma_2(\Mcount[2]) \leq \frac{3}{\sqrt{5}}\approx 1.3416$.
+ 
+    \item \emph{Lower-triangular Toeplitz square root ($L = R = (\Mcount[2])^{1/2}$.} Both factors are identical lower-triangular Toeplitz matrices, giving $\gamma_2(\Mcount[2])\leq \frac{5}{4} = 1.2500$.
+
+    \item \emph{The exact optimum:} Henzinger, Kalinin, and Upadhyay~\cite{henzinger2025normalized} computed the exact optimum:
+    \[
+        \Mcount[2] = \begin{pmatrix} 1 & 0 \\ 1 & 1 \end{pmatrix}
+        = \underbrace{\frac{1}{3^{1/4}}\begin{pmatrix} \sqrt{2} & 0 \\ 1/\sqrt{2} & \sqrt{3/2} \end{pmatrix}}_{L^*}
+        \underbrace{\frac{1}{3^{1/4}}\begin{pmatrix} \sqrt{3/2} & 0 \\ 1/\sqrt{2} & \sqrt{2} \end{pmatrix}}_{R^*},
+    \]
+    Note that, every row of $L^*$ and every column of $R^*$ has the \emph{exact same} squared norm $\frac{2}{\sqrt{3}}$, achieving the exact value $\gamma_2(\Mcount[2]) = \frac{2}{\sqrt{3}} \approx 1.1547$ (while exact $\gammaF(\Mcount[2]) \approx 1.1441$).
+\end{itemize}
+
+Now, let us look closely at the optimal 
+factorization, $(L^*, R^*)$ and find the structures: 
+\begin{enumerate}
+    \item $L^*$ is \emph{not} Toeplitz ($L^*[1,1] \neq L^*[2,2]$), which is why it beats $(\Mcount[2])^{1/2}$,
+    \item $R^*$ is obtained by reflecting $L^*$ across the anti-diagonal, and 
+    \item $\gamma_2(\Mcount[2]) = 1.1547$ and $\gammaF(\Mcount[2]) = 1.1441$ are both \emph{strictly} larger than the nuclear norm bound $\frac{\|\Mcount[2]\|_*}{2} = 1.1180$.
+\end{enumerate}
+
+However, computing the exact optimum is not known for general $n$. }
+For general $n$, it has been known since Mathias~\cite{mathias1993hadamard} and Matou\v{s}ek--Nikolov--Talwar~\cite{matouvsek2020factorization} that $\gamma_2(\Mcount)$ and $\gammaF(\Mcount)$ grow asymptotically as $\frac{\log(n)}{\pi} + c$ for a second-order constant $c$ (where $\log$ denotes the natural logarithm throughout). As the variance in private continual counting scales as $\gamma_2(\Mcount)^2 = \left(\frac{\log(n)}{\pi} + c\right)^2$, even small improvements in  $c$ significantly impact error at practical stream lengths. Table~\ref{tab:prior-work} summarizes the three-decade progression of bounds on $\Mcount$. However, two natural questions were left wide open by this line of work:
+
+
+\begin{table}[t]
+\centering
+\caption{Comparison of upper and lower bounds on $\gamma_2(\Mcount)$ and $\gammaF(\Mcount)$ (omitting $o(1)$ terms). Here $C^* = \frac{\gamma + \log(16/\pi)}{\pi} \approx 0.7019$.}
+\label{tab:prior-work}
+\smallskip
+\begin{tabular}{@{}lllll@{}}
+\toprule
+Reference & $\gamma_2(\Mcount) - \frac{\log(n)}{\pi}$ & $\gammaF(\Mcount) - \frac{\log(n)}{\pi}$  & Method \\
+\midrule
+\cite{mathias1993hadamard} & $\le 1.000$ & $\le 1.000$  & Non-explicit \\
+\cite{matouvsek2020factorization} & $\ge 0.507$ & $\ge 0.507$  & Dual witness \\
+\cite{bennett1977schur,fichtenberger2023constant} & $\le 1.066$ & $\le 1.066$ & Toeplitz square root \\
+\cite{dvijotham2024efficient} & $\ge 1.066$ (Toeplitz) & $\ge 1.066$ & BLT \\
+\cite{henzinger2025improved} & $\le 1.000$ & $\le 1.000$ &  Group algebra \\
+\cite{henzinger2025normalized} & $[0.7019,\, 0.846]$ & $[0.7019,\, 0.748]$ & NSR \\
+\midrule
+\textbf{This work} & \textbf{$= C^* \approx 0.7019$} & \textbf{$= C^* \approx 0.7019$}  & \textbf{Padded spectral} \\ 
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+
+\begin{enumerate}[label=(Q\arabic*),leftmargin=2.2em,itemsep=2pt]
+    \item Do $\gamma_2(\Mcount)$ and $\gammaF(\Mcount)$ both match  $\frac1n\|\Mcount\|_*$, where $\| M \|_* = \Tr(\sqrt{M^*M})$ denotes the nuclear norm? 
+    \item How large is the gap between $\gamma_2(\Mcount)$, $\gammaF(\Mcount)$, and $\frac1n\|\Mcount\|_*$ for finite $n$? 
+\end{enumerate}
+
+
+
+\subsection{Main Results}
+
+We completely resolve (Q1) and partially resolve (Q2). Throughout, $\gamma$ denotes the Euler-Mascheroni constant and
+\[
+    C^* \;:=\; \frac{\gamma + \log(16/\pi)}{\pi} \;\approx\; 0.70189701.
+\]
+
+\begin{theorem}
+    \label{thm:main-second-order}
+    Let $\Mcount \in \{0,1\}^{n\times n}$ be the $n\times n$ lower-triangular all-ones counting matrix. Then there is a factorization that gives 
+    \[
+    \gammaF(\Mcount) \;\le\; \gamma_2(\Mcount)
+    \;\le\; \frac{\|\Mcount\|_*}{n} + \frac{3}{(2\pi)^{1/3}(\log(n))^{1/3}} + o\!\left(\frac{1}{(\log(n))^{1/3}}\right).
+    \]
+\end{theorem}
+
+Theorem~\ref{thm:main-second-order} closes both the $0.144$ gap for $\gamma_2(\Mcount)$ and the $0.046$ gap for $\gammaF(\Mcount)$ in~\cite{henzinger2025normalized} simultaneously, showing that worst-case and average-case factorization norms have the exact same second-order constant $C^*$. 
+Combined with  \cite{henzinger2023almost,matouvsek2020factorization}, we have 
+\[
+\frac{\|\Mcount\|_*}{n} \;\le\; \gammaF(\Mcount) \;\le\; \gamma_2(\Mcount).
+\] 
+
+A natural question then is whether $\gamma_2(\Mcount)$ or $\gammaF(\Mcount)$ can ever equal $\frac1n\|\Mcount\|_*$ for finite $n$, and how fast the $o(1)$ difference actually goes to zero?  We give a lower bound that rules out equality for all $n \ge 2$ (a non-quantitive version of this result appeared in Upadhyay~\cite{upadhyay2026hadamard}).
+
+\begin{theorem}
+    \label{thm:main-lower}
+    For every integer $n \ge 2$,
+    \[
+    \gamma_2(\Mcount) \;\ge\; \gammaF(\Mcount) \;\ge\; \sqrt{\frac{2n}{2n+1}\left(\frac{\|\Mcount\|_*}{n}\right)^2 + \frac{n+1}{4n+2}} \; > \; \frac{\|\Mcount\|_*}{n}.
+    \]
+    In particular, for large enough $n$, $\gamma_2(\Mcount) \;\ge\; \frac{\|\Mcount\|_*}{n} + \frac{\pi}{8\log(n)} + O\!\left(\frac{1}{\log^2 n}\right).$
+\end{theorem}
+
+
+
+
+
+
+%==============================================================================
+\subsection{Overview of Techniques}
+\label{sec:overview}
+%==============================================================================
+
+In this section, we give a high level overview behind Theorems~\ref{thm:main-second-order} and~\ref{thm:main-lower}. We begin by giving a geometric interpretation of $\gamma_2$ and \emph{why} a non-orthogonal inner transformation as in \cite{henzinger2025normalized} is necessary. For interested readers, we discuss how this perspective unifies and explains the quantitative limitations of prior works in Section~\ref{subsec:limitations}.
+
+Most classical matrix factorizations rely on orthogonal or unitary changes of basis. For $\gamma_2$, however, unitary transformations alone do not suffice. Recall  that factoring $M = LR$ decomposes the linear operator $M : (\R^n, \ell_1) \xrightarrow{R} (\R^k, \ell_2) \xrightarrow{L} (\R^n, \ell_\infty)$ through an intermediate Hilbert space. Now, the \emph{intermediate} Euclidean space $(\R^k, \ell_2)$ is rotation-invariant: its unit ball is a sphere, so replacing $(L, R) \mapsto (L Q, Q^\top R)$ for any orthogonal (or unitary) matrix $Q$ changes neither $\|L\|_{2\to\infty}$ nor $\|R\|_{1\to 2}$. However, the input space $(\R^n, \ell_1)$ (whose unit ball is the polytope $\operatorname{conv}\{\pm e_1, \dots, \pm e_n\}$) and the output space $(\R^n, \ell_\infty)$ (whose unit ball is the hypercube $[-1,1]^n$) are {tied to the standard basis $e_1, \dots, e_n$}. Now, since $\|R\|_{1\to 2} = \max_j \|R e_j\|_2$ and $\|L\|_{2\to\infty} = \max_i \|e_i^\top L\|_2$, an optimal factorization must map the coordinate basis vectors $e_1, \dots, e_n$ into $\ell_2$ nearly \emph{isotropically} (i.e., with nearly equal Euclidean lengths), so that no single coordinate vector protrudes far outside the sphere and inflates the enclosing $\ell_\infty$ hypercube.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, scale=0.88, transform shape]
+% ===================== ROW (a): Orthogonal / Unitary =====================
+\begin{scope}[shift={(0, 3.65)}]
+    \node[font=\bfseries\small, black, anchor=west] at (-0.4, 1.85)
+        {(a) Spectral Factorization with Orthogonal Rotations $(L_0 Q, Q^\top R_0)$}; %  Keeps Local Anisotropy
+ 
+    % l1 diamond
+    \draw[thick, blue!70!black, fill=blue!6] (0.5, 0.0) -- (1.15, 0.65) -- (1.8, 0.0) -- (1.15, -0.65) -- cycle;
+    \fill[red!75!black] (1.8, 0.0) circle (1.8pt) node[right, font=\scriptsize] {$e_1$};
+    \fill[blue!75!black] (1.15, 0.65) circle (1.8pt) node[above, font=\scriptsize] {$e_n$};
+    \node[below, font=\footnotesize] at (1.15, -0.78) {$(\R^n, \ell_1)$};
+
+    % Arrow 1: R_0 : l1 -> l2
+    \draw[->, thick] (2.65, 0.0) -- (4.45, 0.0)
+        node[midway, above, font=\scriptsize] {$Q^\top R_0$}
+        node[midway, below, font=\scriptsize, gray!70!black] {}; % $Q \in O(n)$
+
+    % l2 space: anisotropic radii
+    \draw[dashed, gray!65!black] (6.15, 0.0) circle (0.92);
+    \draw[thick, red!70!black, fill=red!6, rotate around={28:(6.15,0.0)}] (6.15, 0.0) ellipse (1.15 and 0.40);
+    \draw[->, very thick, blue!75!black] (6.15, 0.0) -- (6.36, -0.34);
+    \node[blue!75!black, font=\scriptsize, anchor=north west] at (6.40, -0.34) {short $R_0[:,n]$};
+    \draw[->, very thick, red!75!black] (6.15, 0.0) -- (7.12, 0.52);
+    \node[red!75!black, font=\scriptsize, anchor=south] at (6.15, 0.98) {long $R_0[:,1]$};
+    \node[below, font=\footnotesize] at (6.15, -1.04) {$(\R^n, \ell_2)$}; % : unequal radii
+
+    % Arrow 2: L_0 : l2 -> l_inf
+    \draw[->, thick] (7.75, 0.0) -- (9.65, 0.0)
+        node[midway, above, font=\scriptsize] {$L_0 Q$}
+        node[midway, below, font=\scriptsize, gray!70!black] {}; % $\max_i \|L_0[i,:]\|_2$
+
+    % Oversized l_inf box
+    \draw[thick, red!70!black, fill=red!5] (10.10, -0.80) rectangle (11.70, 0.80);
+    \fill[blue!75!black] (10.90, -0.24) circle (1.8pt);
+    \fill[red!75!black] (11.70, 0.60) circle (2.0pt);
+    \node[red!70!black, font=\scriptsize, align=left, anchor=west] at (11.82, 0.0) {oversized box}; % :\\[-1pt]$\approx 2\mu_n$ (factor-$2$ loss)
+    \node[below, font=\footnotesize] at (10.90, -0.92) {$(\R^n, \ell_\infty)$};
+\end{scope}
+
+% ===================== ROW (b): Non-Orthogonal Shear =====================
+\begin{scope}[shift={(0, 0.0)}]
+    \node[font=\bfseries\small, black, anchor=west] at (-0.4, 1.55)
+        {(b) Non-Orthogonal Inner Transformation $(L_0 T,\, T^{-1} R_0)$ with $T$}; % : Local Coordinate Equilibrium
+
+    % l1 diamond
+    \draw[thick, blue!70!black, fill=blue!6] (0.5, 0.0) -- (1.15, 0.65) -- (1.8, 0.0) -- (1.15, -0.65) -- cycle;
+    \fill[red!75!black] (1.8, 0.0) circle (1.8pt) node[right, font=\scriptsize] {$e_1$};
+    \fill[blue!75!black] (1.15, 0.65) circle (1.8pt) node[above, font=\scriptsize] {$e_n$};
+    \node[below, font=\footnotesize] at (1.15, -0.78) {$(\R^n, \ell_1)$};
+
+    % Arrow 1: T^{-1} R_0
+    \draw[->, thick] (2.65, 0.0) -- (4.45, 0.0)
+        node[midway, above, font=\scriptsize] { $T^{-1} R_0$} % transform
+        node[midway, below, font=\scriptsize, gray!70!black] {}; % $T = R_0 \widetilde{D} R_0^{-1}$
+
+    % l2 space: isotropic circle
+    \draw[very thick, teal!75!black, fill=teal!7] (6.15, 0.0) circle (0.72);
+    \draw[->, very thick, blue!75!black] (6.15, 0.0) -- (6.77, -0.36);
+    \draw[->, very thick, red!75!black] (6.15, 0.0) -- (6.65, 0.51);
+    \node[teal!75!black, font=\scriptsize, anchor=south] at (6.15, 0.78) {equal norms }; % on $I$
+    \node[below, font=\footnotesize] at (6.15, -0.92) {$(\R^N, \ell_2)$}; % : balanced sphere
+
+    % Arrow 2: L_0 T
+    \draw[->, thick] (7.75, 0.0) -- (9.65, 0.0)
+        node[midway, above, font=\scriptsize] {$L_0 T$} % project 
+        node[midway, below, font=\scriptsize, gray!70!black] {}; % restrict to $I$
+
+    % Tightly inscribed l_inf box
+    \draw[very thick, teal!75!black, fill=teal!6] (10.30, -0.60) rectangle (11.50, 0.60);
+    \fill[blue!75!black] (11.50, -0.30) circle (2.0pt);
+    \fill[red!75!black] (11.18, 0.60) circle (2.0pt);
+    \node[teal!75!black, font=\scriptsize, align=left, anchor=west] at (11.65, 0.0) {tight box}; %tightly inscribed:\\[-1pt]$\mu_n + O((\log(n))^{-1/3})$
+    \node[below, font=\footnotesize] at (10.90, -0.92) {$(\R^n, \ell_\infty)$};
+\end{scope}
+\end{tikzpicture}
+\caption{\textbf{(a)} Orthogonal rotations $(L_0 Q, Q^\top R_0)$ do not change the row or column norms, mapping coordinate basis vectors to wildly unequal lengths in $\ell_2^n$ and forcing an oversized $\ell_\infty^n$ box. \textbf{(b)} Allowing a \emph{non-orthogonal} inner transformation $(L_0 T, T^{-1} R_0)$, if done correctly, can equalize column norms achieving $\gamma_2(\Mcount)$.}
+\label{fig:congruence-vs-unitary}
+\end{figure}
+
+
+To get some intuition why orthogonal methods do not get better bound on the $\gamma_2$-norm, consider the canonical spectral factorization of an invertible matrix $M = U \Sigma V^\top$ 
+{with $V^TV = I$}, where 
+\begin{align}
+\label{eq:SVD-factor}
+    M = L_0 R_0, \qquad L_0 := U \Sigma^{1/2} V^\top = M R_0^{-1}, \qquad R_0 := V \Sigma^{1/2} V^\top = (M^\top M)^{1/4},
+\end{align}
+
+{By Lemma~\ref{lem:sandwich}(a), every factorization $M = LR$ satisfies $\|L\|_F \|R\|_F \ge \|M\|_*$, whereas for the factorization in equation~\eqref{eq:SVD-factor}, $\|L_0\|_F^2 = \|R_0\|_F^2 = \|\Sigma^{1/2}\|_F^2 = \|M\|_*$, so $(L_0, R_0)$ attains the minimum $\|L_0\|_F \|R_0\|_F = \|M\|_*$.}Therefore, from an $\ell_2$ perspective, $(L_0, R_0)$ is optimal. 
+However, at the coordinate level, orthogonal transformations alone cannot fix the anisotropy inherent in $\Mcount$ (Figure~\ref{fig:congruence-vs-unitary}(a)) because they preserve all row and column norms.
+
+In particular, {one can show (using the explicit SVD of $\Mcount$ in Lemma~\ref{lem:svd-Mcount}) that} the squared column norms $\|R_0[:,j]\|_2^2$ range from $\approx \frac{2\log(n)}{\pi}$ at $j = 1$ down to $\Theta(1)$ at $j = n$, and the squared row norms $\|L_0[i,:]\|_2^2$ follow the exact reversed order (from $\Theta(1)$ at $i = 1$ to $\approx \frac{2\log(n)}{\pi}$ at $i = n$). So $R_0$ maps $e_1, \dots, e_n$ to vectors of highly unequal lengths in $\ell_2^n$, which inflates $\|L_0\|_{2\to\infty}\|R_0\|_{1\to 2}$.  
+So, to equalize coordinate norms without distorting the underlying matrix (i.e., moving from Figure~\ref{fig:congruence-vs-unitary}(a) to Figure~\ref{fig:congruence-vs-unitary}(b)), one must therefore apply a \emph{non-orthogonal} inner transformation $(L_0, R_0) \mapsto (L_0 T,\, T^{-1} R_0)$ with a matrix $T$ to transform the intermediate $\ell_2$ space by transfering norm from heavy coordinates to light ones.  
+
+We next discuss how we find one such $T$ starting with an SVD based factorization (equation~\ref{eq:SVD-factor}). As discussed above, for any matrix $M \in \R^{n\times n}$ with SVD $M = U\Sigma V^\top$, the factors using SVD (see equation~\eqref{eq:SVD-factor}) give average squared row and column norms of $\mu := \|M\|_*/n$. For $\Mcount[n]$, we can compute its singular values and eigenvectors; they are discrete sine and cosine waves (Lemma~\ref{lem:svd-Mcount}).  This allows us to compute $\|R_0^{(n)}[:,j]\|_2^2 \approx \mu_n + \frac{1}{\pi}\log\cot(\frac{\pi j}{2N+1})$, which spikes to $\approx 2\mu_N$ at $j = 1$ and drops to $\Theta(1)$ at $j = n$, while $\|L_0^{(N)}[i,:]\|_2^2 \approx \mu_n - \frac{1}{\pi}\log\cot(\frac{\pi i}{2n+1})$ follows the exact reverse order (Figure~\ref{fig:geom-svd}). Now this gives {an upper bound of} $\gamma_2(\Mcount)\leq 2\mu_n$, which is larger than \cite{henzinger2025normalized}. However, we have not used any non-orthogonal transformation, $T$, as suggested in Figure~\ref{fig:congruence-vs-unitary}(b). 
+
+This raises the question {what non-orthogonal matrix $T$ one should use}. A natural choice of $T$ is to do column normalization, an approach taken in Henzinger et al.~\cite{henzinger2025normalized}. The intuition is as follows: {at any index $i$, the squared norms of column $i$ of $R_0^{(n)}$ and row $i$ of $L_0^{(n)}$ deviate from the average $\mu_n$ by equal and opposite amounts $\pm\frac{1}{\pi}\log\cot(\frac{\pi i}{2n+1})$.} \ Rescaling the columns of $R_0^{(n)}$ to unit length via $D := \diag(d_1, \dots, d_n)$ with $d_j := \|R_0^{(n)}[:,j]\|_2$ corresponds to the inner transformation $T := R_0^{(n)} D (R_0^{(n)})^{-1}$, giving $\widetilde{R}^{(n)} = T^{-1} R_0^{(n)} = R_0^{(n)} D^{-1}$ and $\widetilde{L}^{(n)} = L_0^{(n)} T = \Mcount[n] D (R_0^{(n)})^{-1}$. Summation by parts then gives  
+\begin{align}
+    \widetilde{L}^{(n)}[i,:] \;=\; \underbrace{d_i\, L_0^{(n)}[i,:]}_{\text{local term}} \;+\; \sum_{j=1}^{i-1} \underbrace{(d_j - d_{j+1})\, L_0^{(n)}[j,:]}_{\text{remainder term}}. 
+    \label{eq:summation-by-parts}
+\end{align}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, scale=1.1, transform shape]
+\begin{scope}[shift={(8.6,0)}]
+    % Axes
+    \draw[->, thick] (0, 0.25) -- (6.2, 0.25) node[right, font=\footnotesize] {index $i, j$};
+    \draw[->, thick] (0, 0.25) -- (0, 2.95) node[above, font=\footnotesize] {}; %norm$^2$
+
+    % Mean line mu_N
+    \draw[dashed, gray!80!black, thick] (0, 1.65) -- (5.8, 1.65);
+    \node[left, font=\scriptsize, gray!70!black] at (0, 1.65) {$\mu_n$};
+    \node[right, font=\scriptsize, gray!70!black] at (5.8, 1.65) {avg};
+
+    % d_j^2 = ||R_0[:,j]||^2 (decreasing)
+    \draw[very thick, blue!75!black, smooth]
+        plot coordinates {(0.15,2.45) (0.55,2.14) (1.25,1.91) (2.1,1.76) (2.9,1.65) (3.7,1.54) (4.55,1.39) (5.25,1.16) (5.65,0.85)};
+    \node[font=\scriptsize, blue!75!black, anchor=west] at (0.35, 2.74) {$\|R_0^{(n)}[:,j]\|_2^2$ }; %\approx \mu_n + \frac{1}{\pi}\log\cot\frac{\pi j}{2n+1}$
+
+    % ||L_0[i,:]||^2 (increasing)
+    \draw[very thick, red!75!black, smooth]
+        plot coordinates {(0.15,0.85) (0.55,1.16) (1.25,1.39) (2.1,1.54) (2.9,1.65) (3.7,1.76) (4.55,1.91) (5.25,2.14) (5.65,2.45)};
+    \node[font=\scriptsize, red!75!black, anchor=center] at (4.55, 2.46) {$\|L_0^{(n)}[i,:]\|_2^2$}; %\approx \mu_n - \frac{1}{\pi}\log\cot\frac{\pi i}{2n+1}
+
+    % Ticks
+    \draw (0.15, 0.19) -- (0.15, 0.31) node[below=4pt, font=\scriptsize] {$1$};
+    \draw (2.9, 0.19) -- (2.9, 0.31) node[below=4pt, font=\scriptsize] {$n/2$};
+    \draw (5.65, 0.19) -- (5.65, 0.31) node[below=4pt, font=\scriptsize] {$n$};
+
+    % Highlight cancellation at same index
+    \draw[dotted, very thick, teal!75!black] (1.25, 1.39) -- (1.25, 1.91);
+    \fill[teal!75!black] (1.25, 1.65) circle (2.0pt);
+    \draw[->, thin, teal!75!black] (2.25, 1.18) -- (1.33, 1.60);
+    \node[font=\scriptsize, teal!75!black, anchor=west] at (2.28, 1.15) {sum at $i$ is $\approx 2\mu_n$};
+\end{scope}
+\end{tikzpicture}
+\caption{For the factorization in equation~\eqref{eq:SVD-factor}, the squared column norms $\|R_0^{(n)}[:,j]\|_2^2$ and squared row norms $\|L_0^{(n)}[i,:]\|_2^2$ have opposite deviation around $\mu_n = \|\Mcount[n]\|_*/n$ and adding them at the \emph{same} index $i$ cancels the deviation.}
+\label{fig:geom-svd}
+\end{figure}
+
+This almost does the trick. Since $d_i=\left\|R_0^{(n)}[:,i]\right\|_2$, by the AM--GM inequality, 
+{
+\[
+\|d_i L_0^{(n)}[i,:]\|_2 \;=\; \left\|R_0^{(n)}[:,i]\right\|_2\,\left\|L_0^{(n)}[i,:]\right\|_2 \;\le\; \frac{1}{2}\left(\left\|R_0^{(n)}[:,i]\right\|_2^2 + \left\|L_0^{(n)}[i,:]\right\|_2^2\right) \;\approx\; \mu_n,
+\]
+}
+i.e., the $\pm\frac{1}{\pi}\log\cot(\frac{\pi i}{2n+1})$ deviation cancel each other out. {However, the endpoints $j \approx 1$ and $j \approx n$ keep the ``remainder term" in equation~\eqref{eq:summation-by-parts} large}  (dotted red curve in Figure~\ref{fig:padded}(b)), where the slope $d_j - d_{j+1}$ changes drastically, namely $\Theta(1/(j\sqrt{\log n})$ near $1$, and $\Theta(1)$ near $n$. {So, the first question is how can we ensure that the remainder term in equation~\eqref{eq:summation-by-parts} stays small.} 
+
+
+To do so we use the approach used in Henzinger and Upadhyay~\cite{henzinger2025improved}, but with a slight modification. Since column normalization of SVD factors has large deviation only at the boundary, we embed $\Mcount$ as the \emph{central} $n\times n$ block of a slightly larger counting matrix $\Mcount[N]$ with dimension $N = n + 2m$, with $m = o(n)$. This is similar to~\cite{henzinger2025improved}, which embedded $\Mcount$ as the leading principal $n\times n$ block of a $2n\times 2n$ circulant matrix. We then restrict any factorization $\Mcount[N] = \widetilde{L}^{(N)} \widetilde{R}^{(N)}$ to $\Mcount = LR$ on the middle $n$ indices $I := \{m+1, \dots, m+n\}$ via $L = \Pi_I^\top \widetilde{L}^{(N)}$ and $R = \widetilde{R}^{(N)} \Pi_I$ (see equation~\eqref{eq:factors}), where $\Pi_I[r, s] := \one[r = m + s]$ for $r \in [N]$ and $s \in [n]$. As the outer $2m$ columns of $\widetilde{R}^{(N)}$ are \emph{discarded}, we do not need to normalize them and can set $\tilde{d}_j = d_j$ on the interior $I$ and \emph{clamp} $\tilde{d}_j$ flat on both outer $m$-strips {, i.e., set $\tilde{d}_j = d_{m+1}$ for $j<m+1$ and $\tilde{d}_j = d_{m+n}$ for $j>m+n$} (Figure~\ref{fig:padded}(b) and equation~\eqref{eq:clamped-d}). 
+
+By doing clamping in such a manner, $\tilde{d}_j - \tilde{d}_{j+1} = 0$ on both boundary strips, $[N]\backslash I$, and the remainder term now sums over $j \in I$, at distance at least $m$ from both endpoints. We can bound this interior deviation by $O\!\left(\sqrt{\frac{n}{m\log(n)}}\right)$ using the spectral norm bound. Moreover, padding $n$ to $N = n + 2m$ increases the nuclear norm by only $\frac{1}{\pi}\log(1 + \frac{2m}{n}) = O(\frac{m}{n})$. So, balancing the two at $m = \Theta(n (\log(n))^{-1/3})$ results in the extra $O((\log(n))^{-1/3}) =o(1)$ third term, proving Theorem~\ref{thm:main-second-order}.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[>=Stealth, font=\small, scale=0.90, transform shape]
+% Panel (a): Padded matrix M_counting^(N) containing M_counting^(n)
+\begin{scope}[shift={(0,0)}]
+    \node[font=\bfseries\small, anchor=west] at (-0.2, 4.10) {(a) Padded embedding};
+    % Outer square N x N (3.0 x 3.0)
+    \fill[gray!12] (0,0) -- (3.0,0) -- (0,3.0) -- cycle;
+    \draw[thick] (0,0) rectangle (3.0,3.0);
+    % Inner block I x I
+    \fill[blue!22] (0.65,0.65) -- (2.35,0.65) -- (0.65,2.35) -- cycle;
+    \draw[very thick, blue!75!black] (0.65,0.65) rectangle (2.35,2.35);
+    \node[blue!75!black, font=\bfseries\scriptsize] at (1.28, 1.10) {$\Mcount$};
+ 
+    % Braces on top
+    \draw[decorate,decoration={brace,amplitude=4pt}] (0,3.08) -- (0.65,3.08) node[midway,above=4pt,font=\scriptsize] {$m$};
+    \draw[decorate,decoration={brace,amplitude=4pt}] (0.65,3.08) -- (2.35,3.08) node[midway,above=4pt,font=\scriptsize,blue!75!black] {$n$ (inner $I$)};
+    \draw[decorate,decoration={brace,amplitude=4pt}] (2.35,3.08) -- (3.0,3.08) node[midway,above=4pt,font=\scriptsize] {$m$};
+
+    % Brace on left
+    \draw[decorate,decoration={brace,amplitude=4pt,mirror}] (-0.1,3.0) -- (-0.1,0) node[midway,left=5pt,font=\scriptsize] {$N=n+2m$};
+
+
+\end{scope}
+
+% Panel (b): Clamped weights d_tilde vs raw d
+\begin{scope}[shift={(5.4,0.0)}]
+    \node[font=\bfseries\small, anchor=west] at (-0.2, 4.10) {(b) Raw column norms $d_j$ vs.\ clamped weights $\tilde{d}_j$};
+    % Shaded outer padding regions
+    \fill[red!8] (0.15, 0.3) rectangle (1.50, 3.15);
+    \fill[red!8] (5.10, 0.3) rectangle (6.45, 3.15);
+    \fill[blue!5] (1.50, 0.3) rectangle (5.10, 3.15);
+
+    % Axes
+    \draw[->, thick] (0, 0.3) -- (6.85, 0.3) node[right, font=\footnotesize] {col $j$};
+    \draw[->, thick] (0, 0.3) -- (0, 3.35) node[above, font=\footnotesize] {}; %weight
+
+    % Vertical separators for I
+    \draw[dashed, gray!70!black] (1.50, 0.3) -- (1.50, 3.15);
+    \draw[dashed, gray!70!black] (5.10, 0.3) -- (5.10, 3.15);
+
+    % Raw d_j (dashed red at ends)
+    \draw[thick, dashed, red!70!black, smooth]
+        plot coordinates {(0.20,3.05) (0.55,2.60) (1.00,2.30) (1.50,2.14)};
+    \draw[thick, dashed, red!70!black, smooth]
+        plot coordinates {(5.10,1.32) (5.55,1.14) (6.00,0.86) (6.35,0.48)};
+
+    % Clamped d_tilde_j (solid thick blue)
+    \draw[very thick, blue!75!black] (0.15, 2.14) -- (1.50, 2.14);
+    \draw[very thick, blue!75!black, smooth]
+        plot coordinates {(1.50,2.14) (2.35,1.94) (3.30,1.74) (4.25,1.54) (5.10,1.32)};
+    \draw[very thick, blue!75!black] (5.10, 1.32) -- (6.45, 1.32);
+
+    % Labels -- cleanly placed with zero overlap
+    \node[font=\scriptsize, red!70!black] at (0.85, 2.95) { $d_j$};
+    \node[font=\scriptsize, blue!75!black, align=center] at (0.82, 1.35) {flat:\\$\Delta\tilde{d}=0$};
+    \node[font=\scriptsize, blue!75!black, align=center] at (5.78, 2.10) {flat:\\$\Delta\tilde{d}=0$};
+    \node[font=\scriptsize, blue!75!black] at (3.30, 2.65) {interior $I$: $\tilde{d}_j = d_j$};
+ 
+    % Ticks
+    \draw (1.50, 0.24) -- (1.50, 0.36) node[below=4pt, font=\scriptsize] {$m+1$};
+    \draw (5.10, 0.24) -- (5.10, 0.36) node[below=4pt, font=\scriptsize] {$m+n$};
+    \draw (6.45, 0.24) -- (6.45, 0.36) node[below=4pt, font=\scriptsize] {$N$};
+\end{scope}
+\end{tikzpicture}
+\caption{\textbf{(a)} Embedding $\Mcount$ inside $\Mcount[N]$ ($N = n + 2m$) puts a buffer of width $m$ on both sides. \textbf{(b)} Clamping the normalization weights $\tilde{d}_j$ flat outside $I = \{m+1,\dots,m+n\}$ eliminates the steep boundary variation near $j = 1$ and near $j = N$, while maintaining $\|R[:,j]\|_2 = 1$ for the right factor of $\Mcount[n]$.}
+\label{fig:padded}
+\end{figure}
+
+\medskip \noindent \textbf{Lower-Bound (Theorem~\ref{thm:main-lower}).}
+The lower bound follows from the observation that the root-mean-square of a non-constant sequence strictly exceeds its arithmetic mean. Let $\Delta_{n-1} := \{p \in \R_{\ge 0}^n : \sum_{i=1}^n p_i = 1\}$ the probability simplex. For $v \in \R^n$, $D_v = \diag(v)$ is the diagonal matrix with entries $v_i$. Then by Lemma~\ref{lem:sdp-duals}, 
+\[
+\gamma_2(\Mcount) \geq \gammaF(\Mcount) = \max_{q \in \Delta_{n-1}} \frac{1}{\sqrt{n}}\|\Mcount D_q^{1/2}\|_*.
+\]
+
+Evaluating this expression at uniform weights $q_j = \frac{1}{n}$ gives the lower bound $\frac{1}{n}\|\Mcount\|_*$~\cite{matouvsek2020factorization}. To beat uniform weights, we use trace duality for the nuclear norm, $\|Y\|_* = \max_{W} \langle Y, W \rangle_F/\|W\|_{\operatorname{op}}$, where $\|\cdot\|_{\operatorname{op}}$ denotes the spectral norm and $\langle A, B \rangle_F =\operatorname{Tr}(A^\top B)$ denotes the Frobenius inner product.
+In more detail, let $U \Sigma V^\top$ be the SVD of $\Mcount$. Then we pick $W := U V^\top$  (so $\|W\|_{\operatorname{op}} = 1$) and $Y=\Mcount D_q^{1/2}$.
+Writing $a_j :=  (V \Sigma V^\top)[j,j]$ 
+for every $q \in \Delta_{n-1}$, we have 
+\[
+    \|\Mcount D_q^{1/2}\|_*
+    \;\ge\;  \operatorname{Tr}\!\big(V \Sigma V^\top D_q^{1/2}\big)
+    \;=\; \sum_{j=1}^n a_j \sqrt{q_j} 
+    \;=\; \frac{\sum_{j=1}^n a_j^2}{\sqrt{n}\sqrt{\sum_{\ell=1}^n a_\ell^2}}
+    \;=\; \sqrt{\frac{1}{n}\sum_{j=1}^n a_j^2} 
+\]
+by choosing $q_j = a_j^2 / \sum_{\ell=1}^n a_\ell^2$ (the Cauchy--Schwarz optimizer over $q \in \Delta_{n-1}$). Using Lemma~\ref{lem:svd-Mcount}), we then get a closed form for $\frac{1}{n}\sum_{j=1}^n a_j^2$ proving Theorem~\ref{thm:main-lower}.
+
+%==============================================================================
+\section{Notations and Preliminaries}
+\label{sec:prelim}
+%==============================================================================
+
+\noindent \textbf{Notation.}
+For $n \in \N$, we let $[n] := \{1, \dots, n\}$. For a matrix $M$, we write $M[i,j]$ for its $(i,j)$-entry, $M[i,:] = e_i^\top M$ for its $i$-th row, and $M[:,j] = M e_j$ for its $j$-th column. We write $\Sym^n$, $\Sym_+^n$, and $\Sym_{++}^n$ for the spaces of real symmetric, positive semidefinite (PSD), and positive definite (PD) $n\times n$ matrices, with L\"owner partial order $X \preceq Y \iff Y - X \in \Sym_+^n$. Let $\Delta_{n-1} := \{p \in \R_{\ge 0}^n : \sum_{i=1}^n p_i = 1\}$ the probability simplex. For $v \in \R^n$, $D_v = \diag(v)$ is the diagonal matrix with entries $v_i$.  We write $\inner{X}{Y}_F := \Tr(X^\top Y)$ for the Frobenius inner product, $\|X\|_*$ for the nuclear (trace) norm, $\|X\|_F$ for the Frobenius norm, $\|X\|_{\op} $ for the spectral norm.
+
+
+\begin{lemma}
+    [SDP Characterizations~\cite{haagerup1980decomposition,linial2007lower,henzinger2023almost}]
+    \label{lem:sdp-duals}
+    For every matrix $M \in \R^{n\times n}$, 
+        \begin{align*}
+            \gamma_2(M)  = \max_{p, q \in \Delta_{n-1}} \left\| D_p^{1/2} M D_q^{1/2} \right\|_*, 
+            \quad \text{and} \quad 
+            \gammaF(M) = \max_{q \in \Delta_{n-1}} \frac{1}{\sqrt{n}}\left\| M D_q^{1/2} \right\|_*.
+        \end{align*}
+\end{lemma}
+
+\begin{lemma}
+    \label{lem:sandwich}
+    For every matrix $M \in \R^{n\times n}$:
+    \begin{enumerate}[label=(\alph*),leftmargin=1.8em,itemsep=2pt]
+        \item \emph{Nuclear norm inequality~\cite{Bhatia1997}:} For any factorization $M = LR$, $\|M\|_* \le \|L\|_F \|R\|_F$.
+        \item \emph{Sandwich bound~\cite{henzinger2023almost}:} $\frac{\|M\|_*}{n} \le \gammaF(M) \le \gamma_2(M)$.
+        \item Invariance under permutation~\cite{matouvsek2020factorization}: For any permutation matrices $\Pi_1, \Pi_2 \in \{0,1\}^{n\times n}$, $\gamma_2(\Pi_1 M \Pi_2) = \gamma_2(M)$ and $\gammaF(\Pi_1 M \Pi_2) = \gammaF(M)$.
+    \end{enumerate}
+\end{lemma}
+
+
+
+
+
+
+
+\begin{lemma}
+    [Chapter 7 in Strang~\cite{Strang2019}]
+    \label{lem:svd-Mcount}
+    For every $N \ge 1$, let $$\theta_k := \frac{(2k-1)\pi}{2(2N+1)} \in \left(0, \frac{\pi}{2}\right) \quad \text{for} \quad k \in [N].$$ 
+
+    Then $\Mcount[N] = U \Sigma V^\top$ is a SVD of $\Mcount[N]$, where $\Sigma = \diag(\sigma_1, \dots, \sigma_N)$ and $U, V \in \R^{N\times N}$ have entries
+    \[
+    \sigma_k = \frac{1}{2\sin(\theta_k)}, \qquad
+    V[j,k] = \frac{2}{\sqrt{2N+1}}\cos\!\left((2j-1)\theta_k\right), \qquad
+    U[i,k] = \frac{2}{\sqrt{2N+1}}\sin(2i\theta_k)
+    \]
+    for $i, j, k \in [N]$. It is easy to see that $U[i,k] = (-1)^{k-1} V[N+1-i, k]$.
+\end{lemma}
+
+
+\begin{lemma}[Henzinger, Kalinin, and Upadhyay~\cite{henzinger2025normalized}]
+    \label{lem:nuclear-asymptotic}
+    We have 
+    \[
+    \frac{\|\Mcount\|_*}{n} \;=\; \frac{\log(n)}{\pi} + \frac{\gamma + \log(16/\pi)}{\pi} + O\!\left(\frac{\log(n)}{n}\right).
+    \]
+\end{lemma}
+
+
+\begin{lemma}
+    [Chapter 2 in Apostol~\cite{Apostol1976}]
+    \label{lem:odd-cos-sum}
+    Let $n \ge 1$ and $s := 2n + 1$. Then 
+    \begin{align}
+        \forall~r \in \{1, 2, \dots, 2n\}, \quad   \sum_{j=1}^n \cos\!\left(\frac{2 r (2j-1)\pi}{s}\right) \;=\; -\frac{1}{2}.
+        \label{eq:odd-cos-sum}
+    \end{align}
+\end{lemma}
+
+
+\begin{lemma}
+    [Martucci~\cite{Martucci1994}]
+    \label{lem:cos-gram}
+        Let $n \ge 1$, $s := 2n + 1$, and $\theta_k := \frac{(2k-1)\pi}{2s}$ for $k \in [n]$. Define 
+        \[
+        c_k(j) \;:=\; \cos\!\left(2(2j-1)\theta_k\right) \;=\; \cos\!\left(\frac{(2k-1)(2j-1)\pi}{s}\right),
+        \qquad \text{where} \qquad j, k \in [n].
+        \]
+        Let $\delta_{k,\ell} := \one[k = \ell]$ denote the Kronecker delta. Then for every pair $k, \ell \in [n]$,
+        \begin{align}
+            \sum_{j=1}^n c_k(j)\, c_\ell(j) \;=\; \frac{s}{4}\,\delta_{k,\ell} - \frac{1}{2}
+            \label{eq:cos-gram}
+        \end{align}
+\end{lemma}
+
+\begin{lemma}
+    [Section 1.342 in \cite{GradshteynRyzhik2014}]
+    \label{lem:dirichlet-sin}
+    \begin{enumerate}[label=(\alph*),leftmargin=1.8em,itemsep=2pt]
+        \item For every $\alpha \in (0, \pi)$ and every integer $K \ge 1$,
+        \begin{align}
+            \sum_{k=1}^K \sin\!\left((2k-1)\alpha\right) \;=\; \frac{1 - \cos(2K\alpha)}{2\sin\alpha} \;\in\; \left[0,\; \frac{1}{\sin(\alpha)}\right].
+            \label{eq:dirichlet-sin}
+        \end{align}
+    
+        \item \emph{(Jordan's inequality~\cite{Mitrinovic1970}.)} For every $\alpha \in [0, \pi]$, $\sin(\alpha) \;\ge\; \frac{2}{\pi}\min(\alpha,\, \pi - \alpha).$
+    \end{enumerate}
+\end{lemma}
+
+
+%==============================================================================
+\section{Upper Bound (Proof of Theorem~\ref{thm:main-second-order})}
+\label{sec:upper}
+%==============================================================================
+
+In this section, we prove Theorem~\ref{thm:main-second-order}. The proof is organized as follows. In Section~\ref{subsec:padded}, we give our factorization $\Mcount = LR$ with $\|R\|_{1\to 2} = 1$ (Proposition~\ref{prop:padded-construction}) and show that each inner row of $L$ can be decomposed into a \emph{local term} and a \emph{remainder term} (Lemma~\ref{lem:sbp}). We then show that the opposite logarithmic deviation in the local term cancels (Proposition~\ref{prop:local-term}). In Section~\ref{subsec:monotonicity}, we prove important properties for the column norms $d_j$ (Lemma~\ref{lem:d-variation}), telescope them into an interior lower bound (Lemma~\ref{lem:d-interior-lb}), and bound the remainder term (Proposition~\ref{prop:drift-term}). Finally, in Section~\ref{subsec:assembling}, we assemble all pieces to get an upper bound for any padding width $m$ (Proposition~\ref{prop:master-bound}) and optimizing $m$ to complete the proof of Theorem~\ref{thm:main-second-order}.
+
+
+\subsection{Factorization and Decomposition of Rows of $L$}\label{subsec:padded}
+
+Fix integers $n \ge 4$ and $1 \le m \le n$, and define the padded dimension $N \;:=\; n + 2m$ and the central index block
+\[
+    I \;:=\; \{m+1, m+2, \dots, m+n\} \;=\; \{m+1, \dots, N-m\} \;\subset\; [N].
+\]
+
+Let $\Pi_I \in \{0,1\}^{N \times n}$ be the coordinate inclusion matrix onto $I$, defined entrywise by $\Pi_I[r, s] := \one[r = m + s]$ for $r \in [N]$ and $s \in [n]$ (equivalently, column $s$ of $\Pi_I$ is the standard basis vector $e_{m+s}$). Using the exact SVD $\Mcount[N] = U \Sigma V^\top$ of Lemma~\ref{lem:svd-Mcount}, define the unnormalized spectral factors
+\[
+    R_0^{(N)} \;:=\; \left(\left(\Mcount[N]\right)^\top \Mcount[N]\right)^{1/4} \;=\; V \Sigma^{1/2} V^\top,
+    \quad
+    L_0^{(N)} \;:=\; \Mcount[N]\,\left(R_0^{(N)}\right)^{-1} \;=\; U \Sigma^{1/2} V^\top.
+\]
+
+Throughout this section, we abbreviate $L_0 := L_0^{(N)}$ and $R_0 := R_0^{(N)}$, and write $d_j := \|R_0[:,j]\|_2$ for the Euclidean norm of column $j$ of $R_0$. Define the \emph{inner-clamped} diagonal weights $\tilde{d}_1, \dots, \tilde{d}_N > 0$ (Figure~\ref{fig:padded}(b)) by
+\begin{align}
+    \tilde{d}_j \;:=\;
+    \begin{cases}
+        d_{m+1}, & 1 \le j \le m, \\
+        d_j,     & m+1 \le j \le m+n, \\
+        d_{m+n}, & m+n+1 \le j \le N,
+    \end{cases}
+    \label{eq:clamped-d}
+\end{align}
+and set $\widetilde{D} := \diag(\tilde{d}_1, \dots, \tilde{d}_N) \in \Sym_{++}^N$. We form the clamped $N\times N$ factorization
+\[
+    \widetilde{R}^{(N)} \;:=\; R_0 \widetilde{D}^{-1}
+    \qquad \text{and} \qquad 
+    \widetilde{L}^{(N)} \;:=\; \Mcount[N] \widetilde{D} R_0^{-1},
+\]
+and restrict it to the central $n\times n$ block via $\Pi_I$:
+\begin{align}
+    \label{eq:factors}
+    L \;:=\; \Pi_I^\top \widetilde{L}^{(N)} \;\in\; \R^{n \times N} 
+    \qquad \text{and} \qquad 
+    R \;:=\; \widetilde{R}^{(N)} \Pi_I \;\in\; \R^{N \times n}.    
+\end{align}
+
+Before proving the upper bound, we need to first verify that the above factorization is well-defined. Our first proposition shows that $LR = \Mcount$, that every column of $R$ has unit Euclidean norm ($\|R\|_{1\to 2} = 1$), and that the squared column norms of $R_0$ and squared row norms of $L_0$ obey the spectral formulas and reversal identity $\|L_0[i,:]\|_2^2 = d_{N+1-i}^2$ that will be used repeatedly in our proof.
+
+\begin{proposition}
+    \label{prop:padded-construction}
+    With the definitions above, for every $n \ge 4$ and $1 \le m \le n$:
+    \begin{enumerate}[label=(\alph*),leftmargin=1.8em,itemsep=2pt]
+        \item $R_0 \in \Sym_{++}^N$ and $L_0 R_0 = \widetilde{L}^{(N)} \widetilde{R}^{(N)} = \Mcount[N]$, $\Pi_I^\top \Mcount[N] \Pi_I = \Mcount$, and $L R = \Mcount$.
+        
+        \item Every column of $R$ has unit $\ell_2$-norm; in particular,
+        \begin{align}
+            \|R\|_{1\to 2} \;=\; \max_{1 \le s \le n} \|R[:,s]\|_2 \;=\; \max_{j \in I} \left\|\widetilde{R}^{(N)}[:,j]\right\|_2 \;=\; 1.
+            \label{eq:R-unit}
+        \end{align}
+    
+        \item For all $i, j \in [N]$, the squared column norms of $R_0$ and squared row norms of $L_0$ satisfy  
+        \begin{align*}
+            d_j^2 \;=\; \|R_0[:,j]\|_2^2 \;=\; \sum_{k=1}^N \sigma_k V[j,k]^2 \;>\; 0,
+            \qquad
+            \|L_0[i,:]\|_2^2 \;=\; \sum_{k=1}^N \sigma_k U[i,k]^2 \;=\; d_{N+1-i}^2.
+        \end{align*}
+    \end{enumerate}
+\end{proposition}
+
+\begin{proof}
+    \emph{Part~(a).} From $\Mcount[N] = U\Sigma V^\top$ with orthonormal $U, V$ (Lemma~\ref{lem:svd-Mcount}), we compute
+    \[
+    \left(\Mcount[N]\right)^\top \Mcount[N] \;=\; (V\Sigma U^\top)(U\Sigma V^\top) \;=\; V \Sigma^2 V^\top.
+    \]
+
+    Since every singular value $\sigma_k = (2\sin(\theta_k))^{-1}$ is strictly positive, the unique symmetric positive definite fourth root is $R_0 = V \Sigma^{1/2} V^\top \in \Sym_{++}^N$, with inverse $R_0^{-1} = V \Sigma^{-1/2} V^\top$. Therefore
+    \[
+    L_0 \;=\; \Mcount[N] R_0^{-1} \;=\; (U\Sigma V^\top)(V\Sigma^{-1/2} V^\top) \;=\; U\Sigma^{1/2} V^\top,
+    \]
+    so $L_0 R_0 = (U\Sigma^{1/2} V^\top)(V\Sigma^{1/2} V^\top) = U\Sigma V^\top = \Mcount[N]$. Similarly, 
+    \[
+    \widetilde{L}^{(N)} \widetilde{R}^{(N)}
+    \;=\; \left(\Mcount[N]\widetilde{D} R_0^{-1}\right)\left(R_0 \widetilde{D}^{-1}\right)
+    \;=\; \Mcount[N]\widetilde{D}\,\widetilde{D}^{-1} \;=\; \Mcount[N].
+    \]
+
+    Now, let us compute the $(a, b)$-entry of $\Pi_I^\top \Mcount[N] \Pi_I$ for any $a, b \in [n]$. As column $a$ of $\Pi_I$ is $e_{m+a}$ and column $b$ is $e_{m+b}$, we have 
+    \begin{align*}    
+    \left(\Pi_I^\top \Mcount[N] \Pi_I\right)[a, b]
+    &\;=\; e_{m+a}^\top \Mcount[N] e_{m+b}
+    \\
+    &\;=\; \Mcount[N][m+a,\, m+b]
+    \;=\; \one[m + a \ge m + b] \;=\; \one[a \ge b].
+    \end{align*}
+
+    Therefore, $LR = (\Pi_I^\top \widetilde{L}^{(N)})(\widetilde{R}^{(N)} \Pi_I) = \Pi_I^\top \Mcount[N] \Pi_I = \Mcount$.
+
+    We next prove \emph{part~(c).} Since $R_0 = R_0^\top$ and $R_0^\top R_0 = R_0^2 = (V\Sigma^{1/2} V^\top)(V\Sigma^{1/2} V^\top) = V \Sigma V^\top$, the squared Euclidean norm of column $j$ of $R_0$ is the $(j,j)$-entry of $R_0^\top R_0$. So, 
+    \[
+    d_j^2 \;=\; \|R_0[:,j]\|_2^2 \;=\; (R_0^\top R_0)[j, j] \;=\; (V \Sigma V^\top)[j, j] \;=\; \sum_{k=1}^N \sigma_k V[j, k]^2.
+    \]
+
+    Since $V$ is orthogonal, $\sum_{k=1}^N V[j, k]^2 = 1$, which implies $d_j^2 \ge \sigma_N \sum_{k=1}^N V[j,k]^2 = \sigma_N > 0$. In other words, $\widetilde{D} \succ 0$. Similarly, $L_0 L_0^\top = (U\Sigma^{1/2}V^\top)(V\Sigma^{1/2} U^\top) = U \Sigma U^\top$, so the squared Euclidean norm of row $i$ of $L_0$ is
+    \[
+    \|L_0[i,:]\|_2^2 \;=\; (L_0 L_0^\top)[i, i] \;=\; (U \Sigma U^\top)[i, i] \;=\; \sum_{k=1}^N \sigma_k U[i, k]^2.
+    \]
+
+    By Lemma~\ref{lem:svd-Mcount}, $U[i, k] = (-1)^{k-1} V[N+1-i, k]$, so $U[i, k]^2 = V[N+1-i, k]^2$ for all $i, k \in [N]$. This implies $\|L_0[i,:]\|_2^2 = \sum_{k=1}^N \sigma_k V[N+1-i, k]^2 = d_{N+1-i}^2$.
+
+    For \emph{part~(b),} note that, for any $s \in [n]$, column $s$ of $R = \widetilde{R}^{(N)} \Pi_I$ is column $j := m + s \in I$ of $\widetilde{R}^{(N)} = R_0 \widetilde{D}^{-1}$. As $j \in I = \{m+1, \dots, m+n\}$, equation~\eqref{eq:clamped-d} sets $\tilde{d}_j = d_j = \|R_0[:,j]\|_2$, so
+    \[
+    \|R[:,s]\|_2 \;=\; \left\|\widetilde{R}^{(N)}[:,j]\right\|_2 \;=\; \frac{\|R_0[:,j]\|_2}{\tilde{d}_j} \;=\; \frac{d_j}{d_j} \;=\; 1.
+    \]
+    
+    Taking the maximum over $s \in [n]$ proves equation~\eqref{eq:R-unit}.
+\end{proof}
+
+So far, we have reduced bounding $\gamma_2(\Mcount) \le \|L\|_{2\to\infty}\|R\|_{1\to 2}$ to bounding the Euclidean norm of every inner row $L[s,:] = \widetilde{L}^{(N)}[i,:]$ for $i \in I = \{m+1, \dots, m+n\}$. Since $\widetilde{L}^{(N)} = \Mcount[N]\widetilde{D} R_0^{-1}$, its row norms cannot be computed directly. For this, we rewrite each inner row $\widetilde{L}^{(N)}[i,:]$ as a main \emph{local term} $d_i L_0[i,:]$ plus a \emph{remainder term} whose sum runs strictly over the interior $I$. 
+
+
+\begin{lemma}
+    \label{lem:sbp}
+    For every inner index $i \in I = \{m+1, \dots, m+n\}$,
+    \[
+    \widetilde{L}^{(N)}[i,:] \;=\; d_i\, L_0[i,:] + \sum_{j=m+1}^{i-1} (d_j - d_{j+1})\, L_0[j,:].
+    \]
+\end{lemma}
+
+\begin{proof}
+    Fix $i \in I$. Consider row $i$ of the matrix $\Mcount[N] \widetilde{D}$, whose $\ell$-th entry ($\ell \in [N]$) is
+    \[
+    \left(\Mcount[N]\widetilde{D}\right)[i, \ell]
+    \;=\; \tilde{d}_\ell \, \Mcount[N][i, \ell]
+    \;=\; \begin{cases} \tilde{d}_\ell, & 1 \le \ell \le i, \\ 0, & i < \ell \le N. \end{cases}
+    \]
+
+    We claim that this row vector can be rewritten as the linear combination of rows of $\Mcount[N]$:
+    \begin{align}
+        \left(\Mcount[N]\widetilde{D}\right)[i,:]
+        \;=\; \tilde{d}_i\, \Mcount[N][i,:] + \sum_{j=1}^{i-1} (\tilde{d}_j - \tilde{d}_{j+1})\, \Mcount[N][j,:].
+        \label{eq:sbp-row-id}
+    \end{align}
+
+    We prove equation~\eqref{eq:sbp-row-id} coordinate by coordinate for every $\ell \in [N]$. Since $\Mcount[N][j, \ell] = \one[\ell \le j]$, we have the following cases:
+    \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+        \item If $\ell > i$, then $\ell > j$ for every $j \in \{1, \dots, i\}$. So every $\Mcount[N][j,\ell] = 0$, and the right-hand side of equation~\eqref{eq:sbp-row-id} has $\ell$-th entry $0 = (\Mcount[N]\widetilde{D})[i,\ell]$.
+        \item If $\ell = i$, then $\Mcount[N][i, i] = 1$ while $\Mcount[N][j, i] = 0$ for all $1 \le j \le i-1$. So the right-hand side has $i$-th entry $\tilde{d}_i = (\Mcount[N]\widetilde{D})[i, i]$.
+        \item If $1 \le \ell \le i - 1$: then $\Mcount[N][i, \ell] = 1$, and among $j \in \{1, \dots, i-1\}$ we have $\Mcount[N][j, \ell] = 1$ for $j \in \{\ell, \ell+1, \dots, i-1\}$. So, we can write the $\ell$-th entry of the right-hand side as
+        \[
+        \tilde{d}_i + \sum_{j=\ell}^{i-1} (\tilde{d}_j - \tilde{d}_{j+1})
+        \;=\; \tilde{d}_i + \left(\tilde{d}_\ell - \tilde{d}_i\right)
+        \;=\; \tilde{d}_\ell
+        \;=\; \left(\Mcount[N]\widetilde{D}\right)[i, \ell].
+        \]
+    \end{itemize}
+
+    This implies equation~\eqref{eq:sbp-row-id}. Since $\widetilde{L}^{(N)} = \Mcount[N]\widetilde{D} R_0^{-1}$ and $\Mcount[N] R_0^{-1} = L_0$, right-multiply both sides of equation~\eqref{eq:sbp-row-id} by $R_0^{-1}$ and taking row $i$ gives
+    \[
+    \widetilde{L}^{(N)}[i,:]
+    \;=\; \tilde{d}_i\, L_0[i,:] + \sum_{j=1}^{i-1} (\tilde{d}_j - \tilde{d}_{j+1})\, L_0[j,:] = d_i\, L_0[i,:] + \sum_{j=m+1}^{i-1} (d_j - d_{j+1})\, L_0[j,:],
+    \]
+    where the last equality follows by evaluating each clamped weight $\tilde{d}_j$ via equation~\eqref{eq:clamped-d}:
+    \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+        \item For $1 \le j \le m - 1$, we have $j, j + 1 \in \{1, \dots, m\}$. So $\tilde{d}_j = d_{m+1} = \tilde{d}_{j+1}$, or $\tilde{d}_j - \tilde{d}_{j+1} = 0$.
+        \item At the left padding boundary $j = m$, the first branch of equation~\eqref{eq:clamped-d} gives $\tilde{d}_m = d_{m+1}$ while the second branch gives $\tilde{d}_{m+1} = d_{m+1}$, so $\tilde{d}_m - \tilde{d}_{m+1} = 0$ as well!
+        \item For every remaining index $j \in \{m+1, \dots, i-1\}$, since $i \le m + n$, both $j$ and $j + 1$ lie in $I = \{m+1, \dots, m+n\}$, so $\tilde{d}_j = d_j$ and $\tilde{d}_{j+1} = d_{j+1}$; similarly $\tilde{d}_i = d_i$.
+    \end{itemize}
+
+    This completes the proof of Lemma~\ref{lem:sbp}.
+\end{proof}
+
+
+Now that we have every inner row $\widetilde{L}^{(N)}[i,:]$ decomposed into two pieces, we need to bound both the local term and the remainder term. We bound the local term first. By the AM--GM inequality, $\|d_i L_0[i,:]\|_2 = \|R_0[:,i]\|_2\|L_0[i,:]\|_2 \leq \frac{1}{2}(\|R_0[:,i]\|_2^2 + \|L_0[i,:]\|_2^2)$, so all we need is the following propostion to bound the local term.
+
+
+\begin{proposition}
+    \label{prop:local-term}
+    For every $i \in [N]$,
+    \begin{align}
+        \|R_0[:,i]\|_2^2 + \|L_0[i,:]\|_2^2
+        \;=\; \frac{4}{2N+1}\|\Mcount[N]\|_* + \frac{2}{2N+1}\sum_{k=1}^N \sin\!\left((4i-1)\theta_k\right),
+        \label{eq:local-cancel}
+    \end{align}
+    and the sine sum is nonnegative for every $i \in [N]$. Moreover, for all $i \in I = \{m+1, \dots, N-m\}$,
+    \begin{align}
+        \left\|d_i\, L_0[i,:]\right\|_2 \;\le\; \frac{\|\Mcount[N]\|_*}{N} + \frac{1}{4m}.
+        \label{eq:local-bound}
+    \end{align}
+\end{proposition}
+
+\begin{proof}
+    Using the eigenvector formulas of Lemma~\ref{lem:svd-Mcount} into Proposition~\ref{prop:padded-construction}(c), we have 
+    \[
+    \|R_0[:,i]\|_2^2 + \|L_0[i,:]\|_2^2
+    \;=\; \sum_{k=1}^N \sigma_k \left(V[i,k]^2 + U[i,k]^2\right)
+    \;=\; \frac{4}{2N+1}\sum_{k=1}^N \sigma_k \left(\cos^2\left((2i-1)\theta_k\right) + \sin^2(2i\theta_k)\right).
+    \]
+
+    Using the half-angle identities ($\cos^2(u) = \frac{1 + \cos(2u)}{2}$ and $\sin^2(v) = \frac{1 - \cos(2v)}{2}$) and $\cos(A - B) - \cos(A + B) = 2\sin A \sin B$ (for $A = 2\alpha - \theta$ and $B = \theta$), we have 
+    \begin{align*}
+        \cos^2(\alpha - \theta) + \sin^2(\alpha)
+        &= \frac{1 + \cos(2\alpha - 2\theta)}{2} + \frac{1 - \cos(2\alpha)}{2} = 1 + \frac{\cos(2\alpha - 2\theta) - \cos(2\alpha)}{2} \\
+        &\;=\; 1 + \sin(\theta)\,\sin(2\alpha - \theta).
+    \end{align*}
+
+    Setting $\alpha = 2i\theta_k$ and $\theta = \theta_k$ gives $\alpha - \theta = (2i-1)\theta_k$ and $2\alpha - \theta = (4i-1)\theta_k$, we have
+    \[
+    \sigma_k \left(\cos^2\left((2i-1)\theta_k\right) + \sin^2(2i\theta_k)\right)
+    \;=\; \sigma_k \left(1 + \sin(\theta_k) \sin\!\left((4i-1)\theta_k\right)\right)
+    \;=\; \sigma_k + \frac{1}{2}\sin\!\left((4i-1)\theta_k\right).
+    \]
+    since $\sigma_k = \frac{1}{2\sin(\theta_k)}$. Summing over $k = 1, \dots, N$, multiplying by $\frac{4}{2N+1}$, and using $\sum_{k=1}^N \sigma_k = \|\Mcount[N]\|_*$ proves equation~\eqref{eq:local-cancel}.
+
+    Now define the angle
+    \[
+    \alpha_i \;:=\; \frac{(4i-1)\pi}{2(2N+1)} \;=\; \frac{(4i-1)\pi}{4N+2}.
+    \]
+
+    Since $1 \le i \le N$, we have $3 \le 4i - 1 \le 4N - 1 < 4N + 2$, so $\alpha_i \in (0, \pi)$ for every $i \in [N]$. Moreover, substituting $\theta_k = \frac{(2k-1)\pi}{2(2N+1)}$ shows that
+    \[
+    (4i-1)\theta_k \;=\; (4i-1)\cdot\frac{(2k-1)\pi}{2(2N+1)} \;=\; (2k-1)\alpha_i.
+    \]
+
+    Applying Lemma~\ref{lem:dirichlet-sin}(a) with $K = N$ immediately yields
+    \[
+    0 \;\le\; \sum_{k=1}^N \sin\!\left((4i-1)\theta_k\right)
+    \;=\; \sum_{k=1}^N \sin\!\left((2k-1)\alpha_i\right)
+    \;\le\; \frac{1}{\sin(\alpha_i)} \qquad (\forall i \in [N]).
+    \]
+
+    In particular, the sine sum in equation~\eqref{eq:local-cancel} is nonnegative for every $i \in [N]$. Restricting to an inner index $i \in I = \{m+1, \dots, N-m\}$, and bounding $\min(\alpha_i, \pi - \alpha_i)$ from below, we have 
+    \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
+        \item Since $i \ge m + 1$, we have $4i - 1 \ge 4m + 3$, so $\alpha_i \ge \frac{(4m+3)\pi}{4N+2}$.
+        \item Since $i \le N - m$, we have $4N + 2 - (4i - 1) = 4(N - i) + 3 \geq 4m + 3$, so $\pi - \alpha_i = \frac{(4N + 3 - 4i)\pi}{4N+2} \ge \frac{(4m+3)\pi}{4N+2}$.
+    \end{itemize}
+
+    Since $(4m + 3)N - m(4N + 2) \;=\; 3N - 2m \;=\; 3n + 4m \;>\; 0$, we have $\frac{4m+3}{4N+2} > \frac{m}{N}$.  Therefore, $\min(\alpha_i, \pi - \alpha_i) \ge \frac{(4m+3)\pi}{4N+2} > \frac{m\pi}{N}$. By Jordan's inequality (Lemma~\ref{lem:dirichlet-sin}(b)), we have
+    \[
+    \sin(\alpha_i) \;\ge\; \frac{2}{\pi}\min(\alpha_i,\, \pi - \alpha_i) \;>\; \frac{2}{\pi}\cdot\frac{m\pi}{N} \;=\; \frac{2m}{N}.
+    \]
+
+    Therefore, for every $i \in I$,
+    \[
+    0 \;\le\; \frac{2}{2N+1}\sum_{k=1}^N \sin\!\left((4i-1)\theta_k\right)
+    \;\le\; \frac{2}{2N+1}\cdot\frac{1}{\sin(\alpha_i)}
+    \;<\; \frac{2}{2N+1}\cdot\frac{N}{2m}
+    \;=\; \frac{N}{(2N+1)m}
+    \;<\; \frac{1}{2m}.
+    \]
+
+    Since $d_i = \|R_0[:,i]\|_2 \ge 0$, the AM--GM inequality $ab \le \frac{1}{2}(a^2 + b^2)$ together with equation~\eqref{eq:local-cancel} and Step~2 gives, for every $i \in I$,
+    \begin{align*}    
+        \left\|d_i\, L_0[i,:]\right\|_2
+        &\;=\; d_i\,\|L_0[i,:]\|_2 \;\le\; \frac{1}{2}\left(\|R_0[:,i]\|_2^2 + \|L_0[i,:]\|_2^2\right) \\
+        & \;<\; \frac{2}{2N+1}\|\Mcount[N]\|_* + \frac{1}{4m} \;<\; \frac{\|\Mcount[N]\|_*}{N} + \frac{1}{4m},
+    \end{align*}
+    using $\frac{2}{2N+1} < \frac{2}{2N} = \frac{1}{N}$. This proves equation~\eqref{eq:local-bound}.
+\end{proof}
+
+\subsection{Bounding the remainder term} \label{subsec:monotonicity}
+Now that we have bounded the local term, what remains is to control the remainder sum $\sum_{j=m+1}^{i-1} (d_j - d_{j+1})\,L_0[j,:]$. Rewriting $d_j - d_{j+1} = (d_j^2 - d_{j+1}^2)/(d_j + d_{j+1})$, bounding this term breaks down to (i) bounding the numerator $d_j^2 - d_{j+1}^2$ (Lemma~\ref{lem:d-variation}) and (ii) bounding the denominator $d_j + d_{j+1}$ away from zero on $I$ (Lemma~\ref{lem:d-interior-lb}).
+
+
+\begin{lemma}
+    \label{lem:d-variation}
+    For every $j \in [N-1]$,
+    \begin{align}
+        0 \;\le\; d_j^2 - d_{j+1}^2 \;\le\; \frac{1}{\min(j, N - j)}.
+        \label{eq:d-diff-bound}
+    \end{align}
+    In particular, $d_1 \ge d_2 \ge \dots \ge d_N > 0$.
+\end{lemma}
+
+\begin{proof}
+    Using Proposition~\ref{prop:padded-construction}(c), Lemma~\ref{lem:svd-Mcount}, and the half-angle identity $\cos^2\alpha = \frac{1 + \cos(2\alpha)}{2}$ with $\alpha = (2j-1)\theta_k$, we expand $d_j^2$:
+    \begin{align*}
+        d_j^2
+        &= \frac{4}{2N+1}\sum_{k=1}^N \sigma_k \cos^2\!\left((2j-1)\theta_k\right) 
+        = \frac{2}{2N+1}\sum_{k=1}^N \sigma_k \left(1 + \cos\!\left((4j-2)\theta_k\right)\right) \\
+        &= \frac{2}{2N+1}\|\Mcount[N]\|_* + \frac{2}{2N+1}\sum_{k=1}^N \sigma_k \cos\!\left((4j-2)\theta_k\right).
+    \end{align*}
+
+    Subtracting the formula for $j + 1$ from the formula for $j$ eliminates the constant $\frac{2}{2N+1}\|\Mcount[N]\|_*$ identically:
+    \[
+    d_j^2 - d_{j+1}^2
+    \;=\; \frac{2}{2N+1}\sum_{k=1}^N \sigma_k \left(\cos\!\left((4j-2)\theta_k\right) - \cos\!\left((4j+2)\theta_k\right)\right).
+    \]
+
+    Apply $\cos(A - B) - \cos(A + B) = 2\sin A \sin B$ with $A = 4j\theta_k$ and $B = 2\theta_k$, followed by the double-angle identity $\sin(2\theta_k) = 2\sin(\theta_k)\cos\theta_k$:
+    \[
+    \cos\!\left((4j-2)\theta_k\right) - \cos\!\left((4j+2)\theta_k\right)
+    \;=\; 2\sin(2\theta_k)\sin(4j\theta_k)
+    \;=\; 4\sin(\theta_k) \cos\theta_k \sin(4j\theta_k).
+    \]
+
+    Multiplying by $\sigma_k = \frac{1}{2\sin(\theta_k)}$ cancels $\sin(\theta_k)$ once more, leaving
+    \begin{align}
+        d_j^2 - d_{j+1}^2 \;=\; \frac{4}{2N+1}\sum_{k=1}^N \cos(\theta_k)\,\sin(4j\theta_k).
+        \label{eq:d-diff-exact}
+    \end{align}
+
+    We now bound equation~\eqref{eq:d-diff-exact} using  Abel's summation by parts~\cite{Rudin1976}.  For this, define $\beta_j := \frac{2j\pi}{2N+1}$. Since $1 \le j \le N - 1$, we have $0 < \beta_j \le \frac{(2N-2)\pi}{2N+1} < \pi$, and
+    \[
+    4j\theta_k \;=\; 4j \cdot \frac{(2k-1)\pi}{2(2N+1)} \;=\; (2k-1)\beta_j.
+    \]
+
+    For $K \in \{0, 1, \dots, N\}$, let $S_K := \sum_{k=1}^K \sin((2k-1)\beta_j)$ (with $S_0 := 0$). By Lemma~\ref{lem:dirichlet-sin}(a), every partial sum satisfies
+    \[
+    0 \;\le\; S_K \;\le\; \frac{1}{\sin(\beta_j)} \qquad \text{for all } K \in [N].
+    \]
+
+    Let $\sin((2k-1)\beta_j) = S_k - S_{k-1}$ and using Abel's summation with $c_k := \cos(\theta_k)$, we have 
+    \begin{align*}
+        \sum_{k=1}^N c_k \sin\!\left((2k-1)\beta_j\right)
+        &= \sum_{k=1}^N c_k (S_k - S_{k-1}) = \sum_{k=1}^N c_k S_k - \sum_{k=1}^{N-1} c_{k+1} S_k = c_N S_N + \sum_{k=1}^{N-1} (c_k - c_{k+1})\, S_k.
+    \end{align*}
+
+    As $0 < \theta_1 < \theta_2 < \dots < \theta_N < \frac{\pi}{2}$ and $\cos$ is strictly decreasing and strictly positive on $(0, \frac{\pi}{2})$, we have $1 > c_1 > c_2 > \dots > c_N > 0$, so every coefficient $c_N$ and $c_k - c_{k+1}$ is strictly positive. Since $S_k \ge 0$ for every $k$, the sum is nonnegative:
+    \[
+    \sum_{k=1}^N \cos(\theta_k)\,\sin\!\left((2k-1)\beta_j\right) \;\ge\; 0.
+    \]
+
+    On the upper side, replacing each $S_k$ by $\frac{1}{\sin(\beta_j)}$, we get a telescoping sum as follows
+    \[
+    \sum_{k=1}^N \cos(\theta_k)\,\sin\!\left((2k-1)\beta_j\right)
+    \;\le\; \frac{1}{\sin(\beta_j)}\left(c_N + \sum_{k=1}^{N-1}(c_k - c_{k+1})\right)
+    \;=\; \frac{c_1}{\sin(\beta_j)}
+    \;=\; \frac{\cos\theta_1}{\sin(\beta_j)}
+    \;<\; \frac{1}{\sin(\beta_j)}.
+    \]
+
+    We now use Jordan's equality to $\sin(\beta_j)$.  Note that $\pi - \beta_j = \frac{(2N + 1 - 2j)\pi}{2N+1} > \frac{2(N-j)\pi}{2N+1}$, while $\beta_j = \frac{2j\pi}{2N+1}$. Therefore $\min(\beta_j, \pi - \beta_j) \ge \frac{2\pi\min(j, N-j)}{2N+1}$, and Lemma~\ref{lem:dirichlet-sin}(b) gives
+    \[
+    \sin(\beta_j) \;\ge\; \frac{2}{\pi}\min(\beta_j,\, \pi - \beta_j) \;\ge\; \frac{4\min(j, N-j)}{2N+1}.
+    \]
+
+    Substituting Step~2 and this lower bound into equation~\eqref{eq:d-diff-exact} yields
+    \[
+    0 \;\le\; d_j^2 - d_{j+1}^2
+    \;\le\; \frac{4}{2N+1}\cdot\frac{1}{\sin(\beta_j)}
+    \;\le\; \frac{4}{2N+1}\cdot\frac{2N+1}{4\min(j, N-j)}
+    \;=\; \frac{1}{\min(j, N-j)},
+    \]
+    proving equation~\eqref{eq:d-diff-bound}.
+\end{proof}
+
+To use Lemma~\ref{lem:d-variation} to get an upper bound on $d_j - d_{j+1} = (d_j^2 - d_{j+1}^2)/(d_j + d_{j+1})$ across $I$, we now need a lower bound on the denominator $d_j + d_{j+1} \ge 2d_{N-m}$ that stays on the order of $\sqrt{\log(n)}$ rather than becoming $O(1)$ as happens near $j = N$. We prove it next
+
+\begin{lemma} 
+    \label{lem:d-interior-lb}
+    For every inner index $j \in I = \{m+1, \dots, N-m\}$,
+    \begin{align}
+        d_j^2 \;\ge\; d_{N-m}^2 \;\ge\; \frac{2}{2N+1}\|\Mcount[N]\|_* - \log\!\left(\frac{N}{2m}\right).
+        \label{eq:d-interior-lb}
+    \end{align}
+\end{lemma}
+
+\begin{proof}
+    By monotonicity (Lemma~\ref{lem:d-variation}), $d_j^2 \ge d_{N-m}^2$ for all $j \in I$. To lower-bound $d_{N-m}^2$, we first lower-bound $d_{j_0}^2$ at the midpoint $j_0 := \lfloor (N+1)/2 \rfloor \in [N]$, and then telescope from $j_0$ down to $N - m$.
+
+    We next do the case analysis. 
+    \begin{itemize}[leftmargin=1.5em,itemsep=1pt]
+        \item If $N = 2r$ is even, then $j_0 = r$, $N + 1 - j_0 = r + 1 > j_0$, and $N - j_0 = r = \frac{N}{2}$.
+        \item If $N = 2r - 1$ is odd, then $j_0 = r$, $N + 1 - j_0 = r = j_0$, and $N - j_0 = r - 1 = \frac{N-1}{2} < \frac{N}{2}$.
+    \end{itemize}
+
+    In both cases, $N + 1 - j_0 \ge j_0$ and $\frac{N}{2} \le j_0$ (equivalently $N - j_0 \le \frac{N}{2}$). Also  $j_0 \le N - m$: since $N = n + 2m$ and $n \ge 4$, we have $j_0 = m + \lfloor(n+1)/2\rfloor \le m + n = N - m$.
+
+    Because $N + 1 - j_0 \ge j_0$, monotonicity (Lemma~\ref{lem:d-variation}) and the reflection identity $\|L_0[j_0,:]\|_2^2 = d_{N+1-j_0}^2$ (Proposition~\ref{prop:padded-construction}(c)) yield
+    \[
+    d_{j_0}^2 \;\ge\; d_{N+1-j_0}^2 \;=\; \|L_0[j_0,:]\|_2^2.
+    \]
+
+    Substituting this into equation~\eqref{eq:local-cancel} of Proposition~\ref{prop:local-term} (whose sine sum is nonnegative) gives
+    \[
+    2 d_{j_0}^2 \;\ge\; d_{j_0}^2 + \|L_0[j_0,:]\|_2^2
+    \;\ge\; \frac{4}{2N+1}\|\Mcount[N]\|_*
+    \quad\Longrightarrow\quad
+    d_{j_0}^2 \;\ge\; \frac{2}{2N+1}\|\Mcount[N]\|_*.
+    \]
+
+    Now, for every index $j \in \{j_0, \dots, N-m-1\}$, we have $j \ge j_0 \ge \frac{N}{2}$, which implies $N - j \le j$ and hence $\min(j, N - j) = N - j$. Summing equation~\eqref{eq:d-diff-bound} over $j = j_0, \dots, N - m - 1$ and re-indexing by $r := N - j$ (which runs from $m + 1$ to $N - j_0$) gives
+    \[
+    d_{j_0}^2 - d_{N-m}^2
+    \;=\; \sum_{j=j_0}^{N-m-1} (d_j^2 - d_{j+1}^2)
+    \;\le\; \sum_{j=j_0}^{N-m-1} \frac{1}{N - j}
+    \;=\; \sum_{r=m+1}^{N-j_0} \frac{1}{r}.
+    \]
+
+    Because $x \mapsto 1/x$ is strictly decreasing on $(0, \infty)$, each term satisfies $\frac{1}{r} \le \int_{r-1}^r \frac{dx}{x}$. Summing these consecutive integrals (and noting that if $N - j_0 = m$ the sum is $0 \le \log(\frac{N}{2m})$ since $N = n + 2m > 2m$) yields
+    \[
+    d_{j_0}^2 - d_{N-m}^2
+    \;\le\; \sum_{r=m+1}^{N-j_0} \int_{r-1}^r \frac{dx}{x}
+    \;=\; \int_m^{N-j_0} \frac{dx}{x}
+    \;=\; \log\!\left(\frac{N - j_0}{m}\right)
+    \;\le\; \log\!\left(\frac{N}{2m}\right),
+    \]
+    using $N - j_0 \le \frac{N}{2}$ from Step~1. Rearranging $d_{N-m}^2 \ge d_{j_0}^2 - \log(\frac{N}{2m})$ and plugging in Step~1 proves equation~\eqref{eq:d-interior-lb}.
+\end{proof}
+
+We now have both pieces needed to control the coefficients $d_j - d_{j+1}$ in the remainder sum of Lemma~\ref{lem:sbp}. In particular, he next proposition combines the bounds in Lemma~\ref{lem:d-variation} and \ref{lem:d-interior-lb} with the operator norm $\|L_0\|_{\op}$ to bound the  remainder term for all $i \in I$.
+
+\begin{proposition}
+    \label{prop:drift-term}
+    Assume $d_{N-m} > 0$. Then for every inner index $i \in I = \{m+1, \dots, m+n\}$,
+    \begin{align}
+        \left\|\sum_{j=m+1}^{i-1} (d_j - d_{j+1})\, L_0[j,:]\right\|_2 \;\le\; \sqrt{\frac{\sigma_1(\Mcount[N])}{2 m\, d_{N-m}^2}} \;\le\; \sqrt{\frac{2N+1}{2\pi m\, d_{N-m}^2}\cdot\left(1 - \frac{\pi^2}{24(2N+1)^2}\right)^{-1}}.
+        \label{eq:drift-bound}
+    \end{align}
+\end{proposition}
+
+\begin{proof}
+    Fix $i \in I$, and define the coefficient vector $w^{(i)} \in \R^N$ by
+    \[
+    w^{(i)}_j \;:=\;
+    \begin{cases}
+        d_j - d_{j+1}, & m+1 \le j \le i-1, \\
+        0,             & \text{otherwise.}
+    \end{cases}
+    \]
+
+    By definition of vector-matrix multiplication, the  remainder term equals the row vector $(w^{(i)})^\top L_0 = \sum_{j=1}^N w^{(i)}_j\, L_0[j,:]$. Therefore,
+    \begin{align}
+        \left\|\sum_{j=m+1}^{i-1} (d_j - d_{j+1})\, L_0[j,:]\right\|_2
+        \;=\; \left\|(w^{(i)})^\top L_0\right\|_2
+        \;\le\; \|L_0\|_{\op}\,\|w^{(i)}\|_2
+        \label{eq:drift-op}
+    \end{align}
+
+    We bound $\|w^{(i)}\|_2$ and $\|L_0\|_{\op}$ separately. We start by bounding $\|w^{(i)}\|_2^2$ as bounding $\|L_0\|_{\op}$ is elementary. For every $j \in \{m+1, \dots, i-1\} \subseteq \{m+1, \dots, N-m-1\}$, monotonicity (Lemma~\ref{lem:d-variation}) ensures $d_j \ge d_{j+1} \ge d_{N-m} > 0$, so $d_j + d_{j+1} \ge 2 d_{N-m}$. Factoring $d_j^2 - d_{j+1}^2 = (d_j - d_{j+1})(d_j + d_{j+1})$ and applying equation~\eqref{eq:d-diff-bound} gives
+    \[
+    0 \;\le\; d_j - d_{j+1}
+    \;=\; \frac{d_j^2 - d_{j+1}^2}{d_j + d_{j+1}}
+    \;\le\; \frac{1}{2 d_{N-m}\,\min(j, N-j)}.
+    \]
+
+    Squaring and summing over $j \in \{m+1, \dots, i-1\} \subseteq \{m+1, \dots, N-m-1\}$, split the index set into its left half $j \le \lfloor N/2 \rfloor$ (where $\min(j, N-j) = j \ge m+1$) and its right half $j > \lfloor N/2 \rfloor$ (where $\min(j, N-j) = N-j \ge m+1$). Each integer $r \ge m + 1$ arises at most once in the left half and at most once in the right half, so
+    \[
+    \|w^{(i)}\|_2^2
+    \;\le\; \frac{1}{4 d_{N-m}^2}\sum_{j=m+1}^{N-m-1} \frac{1}{\min(j, N-j)^2}
+    \;\le\; \frac{1}{4 d_{N-m}^2}\cdot 2\sum_{r=m+1}^{\infty} \frac{1}{r^2}
+    \;=\; \frac{1}{2 d_{N-m}^2}\sum_{r=m+1}^{\infty} \frac{1}{r^2}.
+    \]
+
+    Because $x \mapsto x^{-2}$ is strictly decreasing on $(0, \infty)$, each term obeys $\frac{1}{r^2} < \int_{r-1}^r \frac{dx}{x^2}$, whence
+    \[
+    \sum_{r=m+1}^{\infty} \frac{1}{r^2}
+    \;<\; \sum_{r=m+1}^{\infty} \int_{r-1}^r \frac{dx}{x^2}
+    \;=\; \int_m^\infty \frac{dx}{x^2}
+    \;=\; \left[-\frac{1}{x}\right]_m^\infty
+    \;=\; \frac{1}{m} \quad \implies \quad \|w^{(i)}\|_2^2 < \frac{1}{2 m\, d_{N-m}^2}.
+    \]
+
+    Now, since $L_0 = U \Sigma^{1/2} V^\top$ with $U, V$ are orthonormal matrices, $\|L_0\|_{\op} = \sqrt{\sigma_1(\Mcount[N])}$. Substituting this and Step~1 into equation~\eqref{eq:drift-op} gives the first inequality in equation~\eqref{eq:drift-bound}.
+
+    For the second inequality, note that $\sin(x) \ge x - \frac{x^3}{6}$ for all $x \ge 0$ (indeed, setting $h(x) := \sin(x)  - x + \frac{x^3}{6}$, we have $h(0) = h'(0) = 0$ and $h''(x) = x - \sin(x)  \ge 0$ on $[0,\infty)$, so integrating twice gives $h(x) \ge 0$). Evaluating at $x = \theta_1 = \frac{\pi}{2(2N+1)}$ gives
+    \[
+    2\sin(\theta_1)
+    \;\ge\; 2\theta_1\left(1 - \frac{\theta_1^2}{6}\right)
+    \;=\; \frac{\pi}{2N+1}\left(1 - \frac{\pi^2}{24(2N+1)^2}\right) \;>\; 0.
+    \]
+    Taking reciprocals gives $\sigma_1(\Mcount[N]) = \frac{1}{2\sin\theta_1} \le \frac{2N+1}{\pi}\left(1 - \frac{\pi^2}{24(2N+1)^2}\right)^{-1}$, completing the proof.
+\end{proof}
+
+
+\subsection{Combining everything together} \label{subsec:assembling}
+Combining Propositions~\ref{prop:padded-construction}, \ref{prop:local-term}, and~\ref{prop:drift-term} with Lemma~\ref{lem:sbp} gives an upper bound on $\gamma_2(\Mcount)$ for any valid padding width $m \in \mathbb N$.
+
+\begin{proposition}
+    \label{prop:master-bound}
+    For every integer $n \ge 4$ and every padding width $1 \le m \le n$ such that $d_{N-m} > 0$ (where $N = n + 2m$), we have for the factorization in equation~\eqref{eq:factors},
+    \begin{align}
+        \gamma_2(\Mcount) \;\le\; \|L\|_{2\to\infty}\,\|R\|_{1\to 2} \;\le\; \frac{\|\Mcount[N]\|_*}{N} + \frac{1}{4m} + \sqrt{\frac{\sigma_1(\Mcount[N])}{2 m\, d_{N-m}^2}}.
+        \label{eq:master-padded}
+    \end{align}
+\end{proposition}
+
+\begin{proof}
+    By Proposition~\ref{prop:padded-construction}(a)--(b), $LR = \Mcount$ and $\|R\|_{1\to 2} = 1$, while the rows of $L = \Pi_I^\top \widetilde{L}^{(N)}$ are precisely the rows $\widetilde{L}^{(N)}[i,:]$ for $i \in I = \{m+1, \dots, m+n\}$. Applying Lemma~\ref{lem:sbp} and the triangle inequality in $\R^N$ to any $i \in I$ yields
+    \[
+    \left\|\widetilde{L}^{(N)}[i,:]\right\|_2
+    \;\le\; \left\|d_i\, L_0[i,:]\right\|_2
+        + \left\|\sum_{j=m+1}^{i-1} (d_j - d_{j+1})\, L_0[j,:]\right\|_2.
+    \]
+
+    Bounding the first term by Proposition~\ref{prop:local-term} (equation~\eqref{eq:local-bound}) and the second term by Proposition~\ref{prop:drift-term} (equation~\eqref{eq:drift-bound}) gives, for all $i \in I$,
+    \[
+    \left\|\widetilde{L}^{(N)}[i,:]\right\|_2
+    \;\le\; \frac{\|\Mcount[N]\|_*}{N} + \frac{1}{4m} + \sqrt{\frac{\sigma_1(\Mcount[N])}{2 m\, d_{N-m}^2}},
+    \]
+    which completes the proof of Proposition~\ref{prop:master-bound}.
+\end{proof}
+
+We now choose the optimal padding width $m$ in Proposition~\ref{prop:master-bound} to prove Theorem~\ref{thm:main-second-order}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:main-second-order}]
+    Suppose $m = m(n) \in [1, n]$ satisfies $m = o(n)$ and $m = \omega(n/\log(n))$ as $n \to \infty$, so that $N = n + 2m = n(1 + o(1))$ and $\log(\frac{N}{2m}) = o(\log(n))$. By Lemma~\ref{lem:nuclear-asymptotic}, the padded nuclear norm exceeds $\frac{\|\Mcount\|_*}{n}$ by at most the \emph{padding tax}
+    \begin{align}
+        \frac{\|\Mcount[N]\|_*}{N} - \frac{\|\Mcount\|_*}{n} \;\le\; \frac{2m}{\pi n} + O\!\left(\frac{\log(n)}{n}\right).
+        \label{eq:thm-pad-tax}
+    \end{align}
+
+    Meanwhile, writing $\frac{2}{2N+1} = \left(1 - \frac{1}{2N+1}\right)\frac{1}{N}$ and applying Lemma~\ref{lem:d-interior-lb} together with Lemma~\ref{lem:nuclear-asymptotic} gives
+    \begin{align}
+        d_{N-m}^2
+        &\ge \left(1 - \frac{1}{2N+1}\right)\frac{\|\Mcount[N]\|_*}{N} - \log\!\left(\frac{N}{2m}\right) = \frac{\log(n)}{\pi} + O(1) - \log\!\left(\frac{N}{2m}\right)
+        \label{eq:thm-d-lb}
+    \end{align}
+    which is strictly positive for all sufficiently large $n$. Substituting $2N + 1 = 2n(1 + \frac{2m}{n} + \frac{1}{2n}) = 2n(1 + o(1))$ and equation~\eqref{eq:thm-d-lb} into Proposition~\ref{prop:drift-term}, we get 
+    \[
+    \frac{2N+1}{2\pi m\, d_{N-m}^2}
+    \;=\; \frac{2n\left(1 + o(1)\right)}{2\pi m \cdot \frac{\log(n)}{\pi}\left(1 - o(1)\right)}
+    \;=\; \frac{n}{m \log(n)}\left(1 + o(1)\right).
+    \]
+
+    Since $\left(1 - \frac{\pi^2}{24(2N+1)^2}\right)^{-1} = 1 + O(N^{-2}) = 1 + o(1)$, Proposition~\ref{prop:drift-term} gives the \emph{remainder error}
+    \begin{align}
+        \sqrt{\frac{\sigma_1(\Mcount[N])}{2 m\, d_{N-m}^2}}
+        \;\le\; \left(1 + o(1)\right)\sqrt{\frac{n}{m \log(n)}}.
+        \label{eq:thm-drift-err}
+    \end{align}
+
+    Substituting equation~\eqref{eq:thm-pad-tax} and equation~\eqref{eq:thm-drift-err} into Proposition~\ref{prop:master-bound} yields
+    \begin{align}
+        \gamma_2(\Mcount) \;\le\; \frac{\|\Mcount\|_*}{n} + \frac{2m}{\pi n} + \left(1 + o(1)\right)\sqrt{\frac{n}{m \log(n)}} + O\!\left(\frac{\log(n)}{n} + \frac{1}{m}\right).
+        \label{eq:thm-combined}
+    \end{align}
+
+    The leading error $\phi(m) := \frac{2m}{\pi n} + \sqrt{\frac{n}{m \log(n)}}$ over $m > 0$ is minimized for $ m^* \;=\; \left(\frac{\pi^2}{16\log(n)}\right)^{1/3} n .$ Choose $m := \lfloor m^* \rfloor$. Since $(\pi/4)^{2/3}  < 1$, for all sufficiently large $n$ we have $2 \le m \le n$, $m = o(n)$, and $m = \omega(n/\log(n))$, with $\frac{m}{m^*} = 1 - O(1/m^*) = 1 - O\left(\frac{(\log(n))^{1/3}}{n}\right)$. Note also that $\log(\frac{N}{2m}) = \frac{1}{3}\log(\log(n)) + O(1)$, so we indeed have relative error $O(\frac{\log\log(n)}{\log(n)}) = o(1)$.
+
+    The two leading terms in equation~\eqref{eq:thm-combined} at $m = \lfloor m^* \rfloor$ can be bounded as
+    \begin{align*}
+        \frac{2m}{\pi n}
+        &\le %\frac{2 m^*}{\pi n}
+        \frac{2}{\pi}\left(\frac{\pi}{4}\right)^{2/3} (\log(n))^{-1/3}
+        = \left(\frac{8}{\pi^3}\cdot\frac{\pi^2}{16}\right)^{1/3} (\log(n))^{-1/3}
+        = \frac{1}{(2\pi)^{1/3}(\log(n))^{1/3}}, \\
+        \sqrt{\frac{n}{m \log(n)}}
+        &= \left(1 + O(1/m^*)\right)\sqrt{\frac{n}{m^* \log(n)}}
+         = \left(1 + o(1)\right)\frac{2}{(2\pi)^{1/3}(\log(n))^{1/3}},
+    \end{align*}
+
+    Finally, the remaining lower-order terms satisfy $\frac{\log(n)}{n} + \frac{1}{m} = O\left(\frac{\log(n)}{n}\right) = o\left((\log(n))^{-1/3}\right)$. Putting them all together in equation~\eqref{eq:thm-combined}, we get 
+    \begin{align*}
+        \gamma_2(\Mcount)
+        &\;\le\; \frac{\|\Mcount\|_*}{n} + \frac{3}{(2\pi)^{1/3}(\log(n))^{1/3}} + o\!\left(\frac{1}{(\log(n))^{1/3}}\right) 
+    \end{align*}
+
+
+    Combining the upper bound above with Lemma~\ref{lem:sandwich}(b) gives 
+    \[
+    \gammaF(\Mcount) \;\le\; \gamma_2(\Mcount)
+    \;\le\; \frac{\|\Mcount\|_*}{n} + \frac{3}{(2\pi)^{1/3}(\log(n))^{1/3}} + o\!\left(\frac{1}{(\log(n))^{1/3}}\right).
+    \]
+
+    Substituting the asymptotic expansion $\frac{\|\Mcount\|_*}{n} = \frac{\log(n)}{\pi} + C^* + O(\frac{\log(n)}{n})$ from Lemma~\ref{lem:nuclear-asymptotic} (where $C^* = \frac{\gamma + \log(16/\pi)}{\pi}$) completes the proof of Theorem~\ref{thm:main-second-order}.
+\end{proof}
+
+
+\subsection{Our Work in Context of Previous Works.} 
+\label{subsec:limitations}
+We conclude this section by pointing out the limitations of prior approach when viewed through the  geometric lens we described in Section~\ref{sec:intro} and how our work resolves all of these limitations. Recall that, in Section~\ref{sec:intro}, we argued that our factorization need to satisfy \emph{two} properties simultaneously: \textbf{(i) global spectral alignment}, keeping the average squared factor norm $\frac{1}{n}\|L\|_F\|R\|_F$ close to $\mu_n = \frac{1}{n}\|\Mcount\|_*$; and \textbf{(ii) local coordinate isotropy}, equalizing both column norms $\|R[:,j]\|_2$ and row norms $\|L[i,:]\|_2$ around their average. 
+
+\begin{itemize}[leftmargin=1.5em,itemsep=4pt]
+    \item \textbf{Toeplitz Square Root~\cite{fichtenberger2023constant}:} Setting $L = R = (\Mcount)^{1/2}$ enforces \emph{shift-invariant} algebraic symmetry and do not satisfy either of the two properties:
+    \begin{enumerate}[label=\alph*),leftmargin=1.5em,itemsep=1pt]
+        \item \emph{Global spectral loss:} As $(\Mcount)^{1/2}$ is the algebraic square root, it is not aligned with the singular subspaces of $\Mcount$, even its \emph{average} squared row/column norm satisfies
+        \[
+            \frac{1}{n}\left\|(\Mcount)^{1/2}\right\|_F^2
+            \;=\; \frac{1}{n}\sum_{k=0}^{n-1}(n-k) c_k^2 
+            \;\approx\; \frac{\log(n)}{\pi} + 0.7480 = \frac{\log(n)}{\pi} + C^* + 0.0461.
+        \]
+        \item \emph{Local anisotropy:} Shift invariance causes row norms to grow monotonically as $\|L[i,:]\|_2^2 = \sum_{k=0}^{i-1} c_k^2 \approx \frac{\log i}{\pi} + \frac{\gamma + \log 16}{\pi}$ (and column norms to decay symmetrically as $\|R[:,j]\|_2^2 \approx \frac{\log(n+1-j)}{\pi} + \frac{\gamma + \log 16}{\pi}$). Multiplying the worst row ($i = n$) by the worst column ($j = 1$) pays an extra $+\frac{1}{\pi} \approx +0.3183$, giving $\frac{\log(n)}{\pi} + \frac{\gamma + \log 16}{\pi} \approx \frac{\log(n)}{\pi} + 1.0663$.
+    \end{enumerate}
+
+    \item \textbf{Group Algebra Factorization~\cite{henzinger2025improved}:} Henzinger and Upadhyay~\cite{henzinger2025improved} embedded $\Mcount$ as the leading principal $n\times n$ block of a $2n\times 2n$ circulant matrix $C$ over $\mathbb{Z}_{2n}$ and factored it via the Discrete Fourier Transform, a \emph{unitary} transformation. As every Fourier mode has uniform entry magnitude $(2n)^{-1/2}$, every circulant Gram matrix has constant diagonal. So it achieves \emph{two-sided local coordinate isotropy}. However, periodic wrap-around on $\mathbb{Z}_{2n}$ introduces an artificial boundary discontinuity whose normalized nuclear norm is
+    \[
+        \frac{\log(n)}{\pi} + \frac{1}{2} + \frac{\gamma + \log(8/\pi)}{\pi} + o(1)
+        \;\approx\; \frac{\log(n)}{\pi} + 0.9813 + o(1)
+    \]
+
+    \item \textbf{Normalized Square Root~\cite{henzinger2025normalized}:} Henzinger, Kalinin, and Upadhyay~\cite{henzinger2025normalized} introduced the column-normalization idea that we build upon. Starting from $R_{\mathrm{FHU}} = (\Mcount)^{1/2}$, they broke Toeplitz shift invariance by normalizing its columns: letting $d_j := \|R_{\mathrm{FHU}}[:,j]\|_2$ and $D := \diag(d_1, \dots, d_n)$, they set $R := R_{\mathrm{FHU}} D^{-1}$ and $L := \Mcount D R_{\mathrm{FHU}}^{-1}$. This achieves \emph{one-sided local coordinate isotropy} on $\ell_1^n \to \ell_2^n$ while keeping $L$ and $R$ lower triangular, reducing the upper bounds to $\gammaF(\Mcount) \le \frac{\log(n)}{\pi} + 0.748 + o(1)$ and $\gamma_2(\Mcount) \le \frac{\log(n)}{\pi} + 0.846 + o(1)$. Applying summation by parts to $L = \Mcount D R_{\mathrm{FHU}}^{-1}$ yields a dominant local term for row $i$ that pairs column $i$ ($d_i^2 \approx \frac{\log(n+1-i) + \gamma + \log 16}{\pi}$) with row $i$ ($\|R_{\mathrm{FHU}}[i,:]\|_2^2 \approx \frac{\log i + \gamma + \log 16}{\pi}$):
+    \begin{align}
+        d_i\,\|R_{\mathrm{FHU}}[i,:]\|_2
+        \;\approx\; \frac{\log(n)}{\pi} + \frac{\gamma + \log 16}{\pi} + \frac{1}{2\pi}\log\!\left(\frac{i}{n}\!\left(1 - \frac{i}{n}\right)\right).
+        \label{eq:hku-profile}
+    \end{align}
+    Equation~\eqref{eq:hku-profile} explains both remaining bottlenecks of~\cite{henzinger2025normalized}:
+    \begin{enumerate}[label=\alph*),leftmargin=1.5em,itemsep=1pt]
+        \item \emph{Residual spectral gap:} Averaging~\eqref{eq:hku-profile} over $x = i/n \in (0,1)$ via $\frac{1}{2\pi}\int_0^1 \log(x(1-x))\,dx = -\frac{1}{\pi}$ recovers $\frac{\log(n)}{\pi} + \frac{\gamma + \log 16 - 1}{\pi} \approx \frac{\log(n)}{\pi} + 0.7480$ for $\gammaF$. Starting from $(\Mcount)^{1/2}$ rather than the singular subspaces of $\Mcount$ prevents crossing the $\frac{\log\pi - 1}{\pi} \approx 0.0461$ spectral gap down to $C^*$.
+        \item \emph{Output-side midpoint bulge:} Even after equalizing every column of $R$, profile~\eqref{eq:hku-profile} is not flat; it peaks at $i = n/2$, where $\frac{1}{2\pi}\log(\frac{1}{4}) = -\frac{\log 2}{\pi}$. Thus the worst row of $L$ reaches $\frac{\log(n)}{\pi} + \frac{\gamma + \log 8}{\pi} \approx \frac{\log(n)}{\pi} + 0.8456$, leaving a gap of $\frac{1 - \log 2}{\pi} \approx 0.0977$ between $\gammaF$ and $\gamma_2$.
+    \end{enumerate}
+
+\end{itemize}
+
+Our  work can be seen as achieving both the goals simultaneously. By retaining column normalization from~\cite{henzinger2025normalized}, but replacing $(\Mcount)^{1/2}$ with the padded spectral right factor $R_0^{(N)} = ((\Mcount[N])^\top \Mcount[N])^{1/4}$ ($N = n + 2m$), we get rid of the arching $\frac{1}{\pi}\log i$ and $\frac{1}{\pi}\log(n-i)$ term of equation~\eqref{eq:hku-profile} with exact mirror-image profiles $\mu_N - \frac{1}{\pi}\log\cot(\frac{\pi i}{2N+1})$ and $\mu_N + \frac{1}{\pi}\log\cot(\frac{\pi i}{2N+1})$ (Figure~\ref{fig:geom-svd}(b)), whose opposite logarithmic deviation cancel to give $\mu_N = \frac{\log(n)}{\pi} + C^* + o(1)$. This eliminates \emph{both} the $+0.0461$ spectral gap and the $+0.0977$ midpoint bulge simultaneously. Clamping the normalization to the interior $n$ columns controls the boundary deviation to $O((\log(n))^{-1/3})$.
+
+
+%==============================================================================
+\section{Lower Bound}
+\label{sec:lower}
+%==============================================================================
+
+Theorem~\ref{thm:main-second-order} shows that $\gamma_2(\Mcount)$ and $\gammaF(\Mcount)$ match $\frac{\|\Mcount\|_*}{n}$ up to $o(1)$. We now give a proof of Theorem~\ref{thm:main-lower}.  
+
+
+\begin{lemma}
+    \label{lem:rms-lb}
+    For every matrix $M \in \R^{n\times n}$,
+    \begin{align}
+        \gamma_2(M) \;\ge\; \gammaF(M) \;\ge\; \sqrt{\frac{1}{n}\sum_{j=1}^n \left(\left((M^\top M)^{1/2}\right)[j,j]\right)^2}.
+        \label{eq:rms-lb}
+    \end{align}
+\end{lemma}
+
+\begin{proof}
+    Let $M = U \Sigma V^\top$ be a singular value decomposition of $M$, where $\Sigma = \diag(\sigma_1, \dots, \sigma_n) \succeq 0$. Then $M^\top M = (V\Sigma U^\top)(U\Sigma V^\top) = V\Sigma^2 V^\top$, so its unique positive semidefinite square root is $(M^\top M)^{1/2} \;=\; V \Sigma V^\top.$ Define $a_j := \left((M^\top M)^{1/2}\right)[j,j]$ for $j \in [n]$. Expanding the $(j,j)$-entry gives $a_j = \sum_{k=1}^n \sigma_k V[j,k]^2 \ge 0$, and summing over $j$ gives $\sum_{j=1}^n a_j = \Tr(V\Sigma V^\top) = \Tr(\Sigma) = \|M\|_* > 0$; in particular, $\sum_{j=1}^n a_j^2 > 0$.
+
+    Now let $W := U V^\top$. Since $W^\top W = V U^\top U V^\top = V V^\top = I_n$, we have $\|W\|_{\op} = 1$. By the dual characterization of $\gammaF(M)$ (Lemma~\ref{lem:sdp-duals}(b)) and trace duality $\|Y\|_* = \max_{\|\widetilde{W}\|_{\op} \le 1} \inner{Y}{\widetilde{W}}_F$ (Lemma~\ref{lem:sdp-duals}(b)), for \emph{every} probability vector $q \in \Delta_{n-1}$ we have
+    \[
+    \gammaF(M)
+    \;\ge\; \frac{1}{\sqrt{n}}\left\| M D_q^{1/2} \right\|_*
+    \;\ge\; \frac{1}{\sqrt{n}}\inner{M D_q^{1/2}}{U V^\top}_F.
+    \]
+
+    Using $M = U \Sigma V^\top$ and $U^\top U = I_n$, we can further simplify the RHS as 
+    \begin{align*}
+        \inner{M D_q^{1/2}}{U V^\top}_F
+        &= \Tr\!\left((U V^\top)^\top M D_q^{1/2}\right) = \Tr\!\left(V U^\top (U \Sigma V^\top) D_q^{1/2}\right) \\ 
+        &= \Tr\!\left(V \Sigma V^\top D_q^{1/2}\right) = \sum_{j=1}^n (V \Sigma V^\top)[j, j]\, \sqrt{q_j} = \sum_{j=1}^n a_j \sqrt{q_j}.
+    \end{align*}
+
+    We choose the explicit dual weight vector $q^* \in \Delta_{n-1}$ with entries
+    \[
+    q^*_j \;:=\; \frac{a_j^2}{\sum_{\ell=1}^n a_\ell^2} \qquad \text{for} \qquad j \in [n],
+    \]
+    which clearly satisfies $q^*_j \ge 0$ and $\sum_{j=1}^n q^*_j = 1$. Substituting $q = q^*$ yields
+    \[
+    \gammaF(M)
+    \;\ge\; \frac{1}{\sqrt{n}}\sum_{j=1}^n a_j \sqrt{q^*_j}
+    \;=\; \frac{1}{\sqrt{n}}\sum_{j=1}^n a_j \cdot \frac{a_j}{\sqrt{\sum_{\ell=1}^n a_\ell^2}}
+    \;=\; \frac{\sum_{j=1}^n a_j^2}{\sqrt{n}\sqrt{\sum_{\ell=1}^n a_\ell^2}}
+    \;=\; \sqrt{\frac{1}{n}\sum_{j=1}^n a_j^2}.
+    \]
+
+    Combining this with $\gamma_2(M) \ge \gammaF(M)$ (Lemma~\ref{lem:sandwich}(b)) complete the proof of Lemma~\ref{lem:rms-lb}.
+\end{proof}
+
+
+
+Lemma~\ref{lem:rms-lb} reduces our lower bound for $\Mcount$ to evaluating the sum of squares $\sum_{j=1}^n a_j^2$, where $a_j := (((\Mcount)^\top \Mcount)^{1/2})[j,j]$. Using the SVD of Lemma~\ref{lem:svd-Mcount} and the half-angle identity, each $a_j$ decomposes into a sum of $\frac{2}{2n+1}\|\Mcount\|_*$ and a cosine fluctuation $\tilde{\eta}_j$ built from the basis functions $c_k(j)$ of Lemma~\ref{lem:cos-gram}. The next proposition exploits the cosine Gram identity of Lemma~\ref{lem:cos-gram} to evaluate both the linear sum $\sum_{j=1}^n \tilde{\eta}_j$ and the total squared fluctuation $\sum_{j=1}^n \tilde{\eta}_j^2$.
+
+
+\begin{proposition}
+    \label{prop:oscillation-energy}
+    Let $n \ge 1$, $s := 2n + 1$, and $a_j := \left(((\Mcount)^\top \Mcount)^{1/2}\right)[j,j]$ for $j \in [n]$. Define the cosine fluctuation $\tilde{\eta}_j := a_j - \frac{2}{s}\|\Mcount\|_*$. Then  
+    \begin{enumerate}[label=(\alph*),leftmargin=1.8em,itemsep=2pt]
+        \item For every $j \in [n]$, $\tilde{\eta}_j = \frac{2}{s}\sum_{k=1}^n \sigma_k\, c_k(j)$, and $\sum_{j=1}^n \tilde{\eta}_j = \frac{1}{s}\|\Mcount\|_*$.
+        \item The total squared fluctuation satisfies the exact closed-form identity
+        \begin{align}
+            \sum_{j=1}^n \tilde{\eta}_j^2
+            \;=\; \frac{1}{s}\|\Mcount\|_F^2 - \frac{2}{s^2}\|\Mcount\|_*^2
+            \;=\; \frac{n(n+1)}{2s} - \frac{2}{s^2}\|\Mcount\|_*^2.
+            \label{eq:osc-energy}
+        \end{align}
+    \end{enumerate}
+\end{proposition}
+
+\begin{proof}
+    \emph{Part~(a).} Using the SVD of $\Mcount = U \Sigma V^\top$ (Lemma~\ref{lem:svd-Mcount} with $N = n$), we have $((\Mcount)^\top \Mcount)^{1/2} = V \Sigma V^\top$. Using $\cos^2\alpha = \frac{1 + \cos(2\alpha)}{2}$ gives
+    \begin{align*}
+        a_j \;=\; (V\Sigma V^\top)[j,j] &= \sum_{k=1}^n \sigma_k V[j,k]^2 = \frac{4}{s}\sum_{k=1}^n \sigma_k \cos^2\!\left((2j-1)\theta_k\right) \\ 
+        &= \frac{2}{s}\sum_{k=1}^n \sigma_k \left(1 + \cos\!\left(2(2j-1)\theta_k\right)\right) = \frac{2}{s}\|\Mcount\|_* + \frac{2}{s}\sum_{k=1}^n \sigma_k\, c_k(j).
+    \end{align*}
+
+    Subtracting $\frac{2}{s}\|\Mcount\|_*$ proves $\tilde{\eta}_j = \frac{2}{s}\sum_{k=1}^n \sigma_k\, c_k(j)$. Moreover, because $\sum_{j=1}^n a_j = \Tr(V\Sigma V^\top) = \Tr(\Sigma) = \|\Mcount\|_*$ and $s - 2n = 1$, summing $\tilde{\eta}_j$ over $j \in [n]$ gives
+    \[
+    \sum_{j=1}^n \tilde{\eta}_j
+    \;=\; \sum_{j=1}^n a_j - n\cdot\frac{2}{s}\|\Mcount\|_*
+    \;=\; \left(1 - \frac{2n}{s}\right)\|\Mcount\|_*
+    \;=\; \frac{s - 2n}{s}\|\Mcount\|_*
+    \;=\; \frac{1}{s}\|\Mcount\|_*.
+    \]
+
+    \emph{Part~(b).} For this, we expand $\sum_{j=1}^n \tilde{\eta}_j^2$ as a double sum over $(k, \ell) \in [n]^2$ and use the Gram identity in equation~\eqref{eq:cos-gram} from Lemma~\ref{lem:cos-gram} to compute 
+    \begin{align*}
+        \sum_{j=1}^n \tilde{\eta}_j^2 &= \sum_{j=1}^n \left(\frac{2}{s}\sum_{k=1}^n \sigma_k c_k(j)\right)\left(\frac{2}{s}\sum_{\ell=1}^n \sigma_\ell c_\ell(j)\right)  = \frac{4}{s^2}\sum_{k=1}^n \sum_{\ell=1}^n \sigma_k \sigma_\ell \left(\sum_{j=1}^n c_k(j)\, c_\ell(j)\right) \\ 
+        &= \frac{4}{s^2}\sum_{k=1}^n \sum_{\ell=1}^n \sigma_k \sigma_\ell \left(\frac{s}{4}\,\delta_{k,\ell} - \frac{1}{2}\right)  = \frac{4}{s^2}\left(\frac{s}{4}\sum_{k=1}^n \sigma_k^2 - \frac{1}{2}\sum_{k=1}^n \sum_{\ell=1}^n \sigma_k \sigma_\ell\right) \\ 
+        &= \frac{1}{s}\sum_{k=1}^n \sigma_k^2 - \frac{2}{s^2}\left(\sum_{k=1}^n \sigma_k\right)^2 = \frac{1}{s}\|\Mcount\|_F^2 - \frac{2}{s^2}\|\Mcount\|_*^2.
+    \end{align*}
+
+    Finally, it is straightforward to compute $\|\Mcount\|_F^2  = \frac12 n(n+1).$ Substituting this into the line above completes the proof of part~(b).
+\end{proof}
+
+Now that we have closed forms for both the linear sum $\sum_{j=1}^n \tilde{\eta}_j$ and the squared sum $\sum_{j=1}^n \tilde{\eta}_j^2$ of the cosine fluctuations around $\frac{2}{2n+1}\|\Mcount\|_*$, we compute the mean square $\frac{1}{n}\sum_{j=1}^n a_j^2$ by expanding $a_j^2 = (\frac{2}{2n+1}\|\Mcount\|_* + \tilde{\eta}_j)^2$ and summing over $j \in [n]$. This is done in the following lemma.
+
+\begin{lemma}
+    \label{lem:discrete-parseval}
+    For every integer $n \ge 1$,
+    \begin{align*}
+        \frac{1}{n}\sum_{j=1}^n \left(\left(((\Mcount)^\top \Mcount)^{1/2}\right)[j,j]\right)^2
+        \;=\; \frac{2n}{2n+1}\left(\frac{\|\Mcount\|_*}{n}\right)^2 + \frac{n+1}{4n+2} > \left(\frac{\|\Mcount\|_*}{n}\right)^2.
+    \end{align*}
+\end{lemma}
+
+\begin{proof}
+    Set $s := 2n + 1$. Recall $\mu_n := \frac{\|\Mcount\|_*}{n}$ (so $\|\Mcount\|_* = n\mu_n$) and $\tilde{\eta}_j := a_j - \frac{2}{s}\|\Mcount\|_*$, where $a_j := \left(((\Mcount)^\top \Mcount)^{1/2}\right)[j,j]$. Expanding $a_j^2 = \left(\frac{2}{s}\|\Mcount\|_* + \tilde{\eta}_j\right)^2$ and summing over $j \in [n]$ gives
+    \[
+    \sum_{j=1}^n a_j^2
+    \;=\; n\left(\frac{2}{s}\|\Mcount\|_*\right)^2
+        + \frac{4}{s}\|\Mcount\|_*\sum_{j=1}^n \tilde{\eta}_j
+        + \sum_{j=1}^n \tilde{\eta}_j^2.
+    \]
+
+    Substitute both $\sum_{j=1}^n \tilde{\eta}_j = \frac{1}{s}\|\Mcount\|_*$ and $\sum_{j=1}^n \tilde{\eta}_j^2 = \frac{n(n+1)}{2s} - \frac{2}{s^2}\|\Mcount\|_*^2$ from Proposition~\ref{prop:oscillation-energy}, we can simplify it as 
+    \begin{align*}
+        \sum_{j=1}^n a_j^2
+        &= \frac{4n}{s^2}\|\Mcount\|_*^2 + \frac{4}{s^2}\|\Mcount\|_*^2 + \left(\frac{n(n+1)}{2s} - \frac{2}{s^2}\|\Mcount\|_*^2\right) \\
+        &= \frac{4n + 4 - 2}{s^2}\|\Mcount\|_*^2 + \frac{n(n+1)}{2s} = \frac{2(2n + 1)}{s^2}\|\Mcount\|_*^2 + \frac{n(n+1)}{2s} \\
+        & = \frac{2}{s}\|\Mcount\|_*^2 + \frac{n(n+1)}{2s},
+    \end{align*}
+    since $4n + 2 = 2(2n+1) = 2s$. Dividing both sides by $n$, substituting $\|\Mcount\|_*^2 = n^2 \mu_n^2$, and writing $s = 2n + 1$ yields
+    \[
+    \frac{1}{n}\sum_{j=1}^n a_j^2
+    \;=\; \frac{2}{n(2n+1)}\cdot n^2\mu_n^2 + \frac{n+1}{2(2n+1)}
+    \;=\; \frac{2n}{2n+1}\mu_n^2 + \frac{n+1}{4n+2},
+    \]
+    completing the proof of Lemma~\ref{lem:discrete-parseval}.
+\end{proof}
+
+
+Combining Lemmas~\ref{lem:rms-lb} and~\ref{lem:discrete-parseval} gives first part of Theorem~\ref{thm:main-lower}. Let $\mathrm{LB}_{\mathrm{RMS}}(n) := \sqrt{\frac{2n}{2n+1}\mu_n^2 + \frac{n+1}{4n+2}}$. We show that our lower bound improves that of \cite{matouvsek2020factorization}. 
+We can rewrite $\mathrm{LB}_{\mathrm{RMS}}(n)^2 - \mu_n^2$ as
+\begin{align*}
+    \mathrm{LB}_{\mathrm{RMS}}(n)^2 - \mu_n^2
+    &= \frac{2n}{2n+1}\mu_n^2 + \frac{n+1}{2(2n+1)} - \frac{2n+1}{2n+1}\mu_n^2 
+     = \frac{1}{2n+1}\left(\frac{n+1}{2} - \mu_n^2\right),
+\end{align*}
+
+Using Cauchy--Schwarz inequality, 
+\[
+    \mu_n^2
+    \;=\; \left(\frac{1}{n}\sum_{k=1}^n \sigma_k \cdot 1\right)^2
+    \;\le\; \frac{1}{n^2}\left(\sum_{k=1}^n \sigma_k^2\right)\left(\sum_{k=1}^n 1^2\right)
+    \;=\; \frac{1}{n}\sum_{k=1}^n \sigma_k^2
+    \;=\; \frac{1}{n}\|\Mcount\|_F^2
+    \;=\; \frac{n+1}{2}. 
+\]
+
+Since, $\sigma_1 > \sigma_2 > \dots > \sigma_n > 0$ when $n\geq 0$ (Lemma~\ref{lem:svd-Mcount}), we have $\mu_n^2 < \frac{n+1}{2}$. Therefore, $\mathrm{LB}_{\mathrm{RMS}}(n)^2 > \mu_n^2$, and since both $\mathrm{LB}_{\mathrm{RMS}}(n)$ and $\mu_n$ are positive, $\mathrm{LB}_{\mathrm{RMS}}(n) > \mu_n$ for every $n \ge 2$. This proves the first statement of Theorem~\ref{thm:main-lower}. What remains is to quantify how fast $\mathrm{LB}_{\mathrm{RMS}}(n)$ converges to $\mu_n = \frac{1}{n}\|\Mcount\|_*$ asymptotically. We show it next.
+
+\begin{proposition}
+    \label{prop:third-order-sep}
+    Let $\mu_n$ and $\mathrm{LB}_{\mathrm{RMS}}(n)$ be as above. Then  
+    $\mathrm{LB}_{\mathrm{RMS}}(n) 
+        \;=\; \mu_n + \frac{1}{8\mu_n} + O\!\left(\frac{1}{\mu_n^3}\right).$
+\end{proposition}
+
+\begin{proof} 
+    Set $\delta_n := \mathrm{LB}_{\mathrm{RMS}}(n)^2 - \mu_n^2 > 0$ (for $n \ge 2$). First note that 
+    \[
+    \frac{n+1}{4n+2} \;=\; \frac{4n + 4}{4(4n+2)} \;=\; \frac{(4n+2) + 2}{4(4n+2)} \;=\; \frac{1}{4} + \frac{1}{4(2n+1)}.
+    \]
+
+    Using $\mu_n = \frac{\log(n)}{\pi} + C^* + O(\frac{\log(n)}{n}) = O(\log(n))$ from Lemma~\ref{lem:nuclear-asymptotic}, we therefore have
+    \[
+    \delta_n \;=\; \frac{1}{4} + \frac{1}{4(2n+1)} - \frac{\mu_n^2}{2n+1}
+    \;=\; \frac{1}{4} + O\!\left(\frac{\log^2 n}{n}\right).
+    \]
+
+    Now rationalize the difference of square roots via $\sqrt{u} - \sqrt{v} = \frac{u - v}{\sqrt{u} + \sqrt{v}}$ with $u = \mu_n^2 + \delta_n$ and $v = \mu_n^2$:
+    \begin{align}
+        \mathrm{LB}_{\mathrm{RMS}}(n) - \mu_n
+        \;=\; \sqrt{\mu_n^2 + \delta_n} - \mu_n
+        \;=\; \frac{\delta_n}{\sqrt{\mu_n^2 + \delta_n} + \mu_n}.
+        \label{eq:rationalize-gap}
+    \end{align}
+
+    For any $t \ge 0$, squaring shows $1 \le 1 + t \le 1 + t + \frac{t^2}{4} = (1 + \frac{t}{2})^2$, so $1 \le \sqrt{1 + t} \le 1 + \frac{t}{2}$. Applying this with $t = \frac{\delta_n}{\mu_n^2} = O(\mu_n^{-2})$ gives
+    \[
+    \sqrt{\mu_n^2 + \delta_n}
+    \;=\; \mu_n\sqrt{1 + \frac{\delta_n}{\mu_n^2}}
+    \;=\; \mu_n\left(1 + O\!\left(\frac{1}{\mu_n^2}\right)\right),
+    \]
+
+    This implies that 
+    \[
+    \mathrm{LB}_{\mathrm{RMS}}(n) - \mu_n
+    \;=\; \frac{\frac{1}{4}\left(1 + O(\frac{\log^2 n}{n})\right)}{2\mu_n\left(1 + O(\mu_n^{-2})\right)}
+    \;=\; \frac{1}{8\mu_n}\left(1 + O\!\left(\frac{1}{\mu_n^2}\right)\right)
+    \;=\; \frac{1}{8\mu_n} + O\!\left(\frac{1}{\mu_n^3}\right).
+    \]
+
+    Finally, by Lemma~\ref{lem:nuclear-asymptotic}, $\mu_n = \frac{\log(n)}{\pi} + C^* + O(\frac{\log(n)}{n}) = \frac{\log(n)}{\pi}\left(1 + O(\frac{1}{\log(n)})\right)$, so
+    \[
+    \frac{1}{8\mu_n}
+    \;=\; \frac{\pi}{8\log(n)}\cdot\frac{1}{1 + O(1/\log(n))}
+    \;=\; \frac{\pi}{8\log(n)}\left(1 + O\!\left(\frac{1}{\log(n)}\right)\right)
+    \;=\; \frac{\pi}{8\log(n)} + O\!\left(\frac{1}{\log^2 n}\right).
+    \]
+
+    Since $O(\mu_n^{-3}) = O(\frac{1}{\log^3 n}) $, this gives completes the proof.
+\end{proof}
+
+\section*{AI Disclosure}
+In June 2025, we empirically observed that the dual witness for the lower bound should not be a normalized all one vector. In early June 2026, we obtained the lower bound (Theorem~\ref{thm:main-lower}) and were working on column normalization of the SVD-based decomposition since we found in early May that SVD decomposition fails. We tried \cite{henzinger2025improved}-style embeddings within a larger matrix and then did column normalization of the SVD of the resulting matrix, but it only improved slightly. So, we were convinced that the upper bound is tight and kept working on the lower bound. We queried multiple GPT and Claude releases to see whether they could improve our upper bound, but all failed, further solidifying our belief in it.  Since our proven lower bound was not far from the lower bound in \cite{henzinger2025normalized, matouvsek2020factorization}, our conjecture was that the bound is $\gamma_2(\Mcount) = 0.75 + \frac{\pi}{\log(n)}$. Even the empirical evaluation (up to the value of $n$ we could compute) indicated that our conjecture is correct. Astra 6.3, though, provided the missing part that improved the upper bound. The idea of padding and only looking at normalization of the interior part came from Astra 6.3. We worked out the proof with all the tools that we had developed over the past year and half. The result presented in Section~\ref{sec:upper} is weaker than that produced by Astra 6.3. In particular, Astra 6.3 can prove the following upper bound for the same factorization:
+\[
+    \gammaF(\Mcount) \;\le\; \gamma_2(\Mcount)
+    \;\le\; \frac{\|\Mcount\|_*}{n} +  O\!\left(\frac{\log\log(n)}{\log(n)}\right)
+\]
+and when prompted with our lower bound, gave slight modificaiton to this factorization that does not have the extra $\log(\log(n))$ factor. We are currently trying to understand the intuition behind that factorization. 
+The first draft was written with the help of Neon by giving it the author's notes of the proof and LaTeX notes from previous attempts. We subsequently rewrote the exposition.
+
+\subsection*{Acknowledgements}
+   % \noindent\begin{minipage}[t]{\dimexpr\linewidth-5.5cm\relax}%
+   % \vspace{0pt}%
+   % \indent 
+    
+    This research was supported by the European Research Council (ERC) under the European Union's Horizon 2020 research and innovation programme (Grant agreement No.\ 101019564), and the Austrian Science Fund (FWF) under grant DOI 10.55776/Z422.
+    %\end{minipage}
+    \begin{minipage}[t]{5cm}%
+    \vspace{0pt}%
+    \includegraphics[width=5cm]{eulogo.pdf}%
+    \end{minipage}
+
+  \medskip
+  \noindent For open access purposes, the authors have applied a CC BY public copyright license to any author-accepted manuscript version arising from this submission. Views and opinions expressed are however those of the authors only and do not necessarily reflect those of the European Union or the European Research Council Executive Agency. Neither the European Union nor the granting authority can be held responsible for them.
+
+  \medskip
+  \noindent 
+  Nikita Kalinin is supported in part by the Austrian Science Fund (FWF) [10.55776/COE12] and Google PhD Fellowship.
+  
+  \medskip
+  \noindent Jalaj Upadhyay was supported by NSF CNS 2433628, Google Seed Fund grant, Google Research Scholar Award, Dean Research Seed Fund, and Decanal Research Grant. A part of the work was done while Jalaj was visiting ISTA.
+  
+\bibliographystyle{alpha} 
+\bibliography{references}
+
+\end{document}
